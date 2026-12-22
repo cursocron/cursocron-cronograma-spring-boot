@@ -21,6 +21,7 @@ class ImmutableExecutionLogDbTriggerTest extends AbstractPostgresIntegrationTest
         );
         assertThat(appliedMigrations).isGreaterThanOrEqualTo(3);
 
+        UUID ownerId = UUID.randomUUID();
         UUID planId = UUID.randomUUID();
         UUID topicId = UUID.randomUUID();
         UUID logId = UUID.randomUUID();
@@ -30,10 +31,18 @@ class ImmutableExecutionLogDbTriggerTest extends AbstractPostgresIntegrationTest
 
         jdbcTemplate.update(
                 """
-                INSERT INTO study_plans (id, title, target_exam, status, origin, created_at, updated_at)
-                VALUES (?, ?, ?, 'ATIVO', 'MANUAL', ?, ?)
+                INSERT INTO app_users (id, email, name, password_hash, enabled, created_at, updated_at)
+                VALUES (?, ?, ?, ?, true, ?, ?)
                 """,
-                planId, "Plano Trigger Test", "Banca Teste", now, now
+                ownerId, "trigger-" + ownerId + "@cursocron.com", "Trigger User", "$2a$10$hash", now, now
+        );
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO study_plans (id, owner_user_id, title, target_exam, status, origin, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 'ATIVO', 'MANUAL', ?, ?)
+                """,
+                planId, ownerId, "Plano Trigger Test", "Banca Teste", now, now
         );
 
         jdbcTemplate.update(

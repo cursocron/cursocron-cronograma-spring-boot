@@ -43,8 +43,8 @@ public class PlanKpiQueryService {
     }
 
     @Transactional(readOnly = true)
-    public ParetoKpiSnapshot calculatePlanKpis(UUID planId, KpiScope scope) {
-        if (!planRepository.existsById(planId)) {
+    public ParetoKpiSnapshot calculatePlanKpis(UUID ownerUserId, UUID planId, KpiScope scope) {
+        if (!planRepository.existsByIdAndOwnerUserId(planId, ownerUserId)) {
             throw new ResourceNotFoundException("Plano de estudos não encontrado: " + planId);
         }
         KpiScope effectiveScope = scope != null ? scope : KpiScope.PRINCIPAL;
@@ -84,6 +84,7 @@ public class PlanKpiQueryService {
 
     @Transactional(readOnly = true)
     public ExecutionLogPage findPlanHistory(
+            UUID ownerUserId,
             UUID planId,
             UUID topicId,
             UUID scheduleId,
@@ -91,7 +92,7 @@ public class PlanKpiQueryService {
             int page,
             int size
     ) {
-        if (!planRepository.existsById(planId)) {
+        if (!planRepository.existsByIdAndOwnerUserId(planId, ownerUserId)) {
             throw new ResourceNotFoundException("Plano de estudos não encontrado: " + planId);
         }
         if (page < 0) {

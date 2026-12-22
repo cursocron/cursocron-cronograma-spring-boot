@@ -1,5 +1,6 @@
 package com.cursocron.interfaces.rest;
 
+import com.cursocron.application.port.CurrentUserIdProvider;
 import com.cursocron.application.usecase.PlanKpiQueryService;
 import com.cursocron.domain.model.ExecutionOutcome;
 import com.cursocron.interfaces.rest.dto.ExecutionLogPageResponse;
@@ -16,9 +17,14 @@ import java.util.UUID;
 public class HistoryController {
 
     private final PlanKpiQueryService planKpiQueryService;
+    private final CurrentUserIdProvider currentUserIdProvider;
 
-    public HistoryController(PlanKpiQueryService planKpiQueryService) {
+    public HistoryController(
+            PlanKpiQueryService planKpiQueryService,
+            CurrentUserIdProvider currentUserIdProvider
+    ) {
         this.planKpiQueryService = planKpiQueryService;
+        this.currentUserIdProvider = currentUserIdProvider;
     }
 
     @GetMapping("/plans/{planId}/history")
@@ -31,7 +37,15 @@ public class HistoryController {
             @RequestParam(name = "size", defaultValue = "30") int size
     ) {
         return ExecutionLogPageResponse.from(
-                planKpiQueryService.findPlanHistory(planId, topicId, scheduleId, outcome, page, size)
+                planKpiQueryService.findPlanHistory(
+                        currentUserIdProvider.getCurrentUserId(),
+                        planId,
+                        topicId,
+                        scheduleId,
+                        outcome,
+                        page,
+                        size
+                )
         );
     }
 }

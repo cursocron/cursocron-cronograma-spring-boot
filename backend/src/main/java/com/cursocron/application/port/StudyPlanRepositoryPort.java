@@ -13,11 +13,19 @@ public interface StudyPlanRepositoryPort {
 
     Optional<StudyPlan> findById(UUID planId);
 
+    Optional<StudyPlan> findByIdAndOwnerUserId(UUID planId, UUID ownerUserId);
+
     List<StudyPlan> findAllOrderByCreatedAtDesc();
+
+    List<StudyPlan> findByOwnerUserIdOrderByCreatedAtDesc(UUID ownerUserId);
 
     List<StudyPlan> findByStatusOrderByCreatedAtDesc(PlanStatus status);
 
+    List<StudyPlan> findByOwnerUserIdAndStatusOrderByCreatedAtDesc(UUID ownerUserId, PlanStatus status);
+
     boolean existsById(UUID planId);
+
+    boolean existsByIdAndOwnerUserId(UUID planId, UUID ownerUserId);
 
     boolean hasExecutionHistory(UUID planId);
 

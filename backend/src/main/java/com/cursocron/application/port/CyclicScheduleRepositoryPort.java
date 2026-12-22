@@ -13,11 +13,17 @@ public interface CyclicScheduleRepositoryPort {
 
     Optional<CyclicSchedule> findById(UUID scheduleId);
 
+    Optional<CyclicSchedule> findByIdAndOwnerUserId(UUID scheduleId, UUID ownerUserId);
+
     List<CyclicSchedule> findAll(UUID planId, ScheduleStatus status);
+
+    List<CyclicSchedule> findAllByOwnerUserId(UUID ownerUserId, UUID planId, ScheduleStatus status);
 
     List<CyclicSchedule> findActiveByPlanId(UUID planId);
 
     List<CyclicSchedule> findAllActive();
+
+    List<CyclicSchedule> findAllActiveByOwnerUserId(UUID ownerUserId);
 
     boolean hasExecutionHistory(UUID scheduleId);
 

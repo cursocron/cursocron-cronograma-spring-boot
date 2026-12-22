@@ -1,5 +1,6 @@
 package com.cursocron.interfaces.rest;
 
+import com.cursocron.application.port.CurrentUserIdProvider;
 import com.cursocron.application.usecase.CyclicScheduleManagementService;
 import com.cursocron.application.usecase.SessionExecutionService;
 import com.cursocron.application.usecase.SessionExecutionService.CompleteSessionCommand;
@@ -36,13 +37,16 @@ public class SessionController {
 
     private final CyclicScheduleManagementService scheduleService;
     private final SessionExecutionService sessionExecutionService;
+    private final CurrentUserIdProvider currentUserIdProvider;
 
     public SessionController(
             CyclicScheduleManagementService scheduleService,
-            SessionExecutionService sessionExecutionService
+            SessionExecutionService sessionExecutionService,
+            CurrentUserIdProvider currentUserIdProvider
     ) {
         this.scheduleService = scheduleService;
         this.sessionExecutionService = sessionExecutionService;
+        this.currentUserIdProvider = currentUserIdProvider;
     }
 
     @GetMapping
@@ -53,7 +57,14 @@ public class SessionController {
             @RequestParam(name = "scheduleId", required = false) UUID scheduleId,
             @RequestParam(name = "includePausedSchedules", defaultValue = "false") boolean includePausedSchedules
     ) {
-        return scheduleService.listSessions(from, to, planId, scheduleId, includePausedSchedules)
+        return scheduleService.listSessions(
+                        currentUserIdProvider.getCurrentUserId(),
+                        from,
+                        to,
+                        planId,
+                        scheduleId,
+                        includePausedSchedules
+                )
                 .stream()
                 .map(ScheduledSessionResponse::from)
                 .toList();
@@ -65,7 +76,12 @@ public class SessionController {
             @Valid @RequestBody UpdateSessionPeriodRequest req
     ) {
         return ScheduledSessionResponse.from(
-                scheduleService.updateSessionPeriod(sessionId, req.plannedStartAt(), req.plannedEndAt())
+                scheduleService.updateSessionPeriod(
+                        currentUserIdProvider.getCurrentUserId(),
+                        sessionId,
+                        req.plannedStartAt(),
+                        req.plannedEndAt()
+                )
         );
     }
 
@@ -81,7 +97,9 @@ public class SessionController {
                 req.questionsCorrect(),
                 req.resultingTopicStatus()
         );
-        return CheckInResultResponse.from(sessionExecutionService.completeSession(sessionId, cmd));
+        return CheckInResultResponse.from(
+                sessionExecutionService.completeSession(currentUserIdProvider.getCurrentUserId(), sessionId, cmd)
+        );
     }
 
     @PostMapping("/{sessionId}/miss")
@@ -95,7 +113,9 @@ public class SessionController {
                 req.plannedStartAt(),
                 req.plannedEndAt()
         );
-        return MissSessionResultResponse.from(sessionExecutionService.missSession(sessionId, cmd));
+        return MissSessionResultResponse.from(
+                sessionExecutionService.missSession(currentUserIdProvider.getCurrentUserId(), sessionId, cmd)
+        );
     }
 
     @PatchMapping("/{sessionId}/time")
@@ -104,7 +124,12 @@ public class SessionController {
             @Valid @RequestBody UpdateSessionPeriodRequest req
     ) {
         return ScheduledSessionResponse.from(
-                sessionExecutionService.updateSessionTime(sessionId, req.plannedStartAt(), req.plannedEndAt())
+                sessionExecutionService.updateSessionTime(
+                        currentUserIdProvider.getCurrentUserId(),
+                        sessionId,
+                        req.plannedStartAt(),
+                        req.plannedEndAt()
+                )
         );
     }
 
@@ -114,13 +139,16 @@ public class SessionController {
             @RequestBody(required = false) ReopenSessionRequest req
     ) {
         LocalDate referenceDate = req != null ? req.referenceDate() : null;
-        return ReopenSessionResultResponse.from(sessionExecutionService.reopenSession(sessionId, referenceDate));
+        return ReopenSessionResultResponse.from(
+                sessionExecutionService.reopenSession(currentUserIdProvider.getCurrentUserId(), sessionId, referenceDate)
+        );
     }
 
     @PostMapping
     public ScheduledSessionResponse createSession(@Valid @RequestBody CreateSessionRequest req) {
         return ScheduledSessionResponse.from(
                 sessionExecutionService.createSession(
+                        currentUserIdProvider.getCurrentUserId(),
                         req.scheduleId(),
                         req.topicId(),
                         req.plannedStartAt(),
@@ -131,7 +159,7 @@ public class SessionController {
 
     @DeleteMapping("/{sessionId}")
     public ResponseEntity<Void> deleteSession(@PathVariable UUID sessionId) {
-        sessionExecutionService.deleteSession(sessionId);
+        sessionExecutionService.deleteSession(currentUserIdProvider.getCurrentUserId(), sessionId);
         return ResponseEntity.noContent().build();
     }
 }

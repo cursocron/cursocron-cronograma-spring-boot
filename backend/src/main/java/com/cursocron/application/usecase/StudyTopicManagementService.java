@@ -54,6 +54,7 @@ public class StudyTopicManagementService {
 
     @Transactional
     public TopicWithMetricsView createTopic(
+            UUID ownerUserId,
             UUID planId,
             ParetoBlock block,
             String subject,
@@ -63,7 +64,7 @@ public class StudyTopicManagementService {
             String recommendedAction,
             int questionGoal
     ) {
-        if (!planRepository.existsById(planId)) {
+        if (!planRepository.existsByIdAndOwnerUserId(planId, ownerUserId)) {
             throw new ResourceNotFoundException("Plano de estudos não encontrado: " + planId);
         }
 
@@ -90,6 +91,7 @@ public class StudyTopicManagementService {
 
     @Transactional
     public TopicWithMetricsView updateTopic(
+            UUID ownerUserId,
             UUID topicId,
             ParetoBlock block,
             String subject,
@@ -100,7 +102,7 @@ public class StudyTopicManagementService {
             int questionGoal,
             TopicStatus status
     ) {
-        StudyTopic existing = topicRepository.findById(topicId)
+        StudyTopic existing = topicRepository.findByIdAndOwnerUserId(topicId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tópico não encontrado: " + topicId));
 
         OffsetDateTime now = OffsetDateTime.now(clock);
@@ -125,8 +127,8 @@ public class StudyTopicManagementService {
     }
 
     @Transactional
-    public void reorderTopics(UUID planId, ParetoBlock block, List<UUID> orderedTopicIds) {
-        if (!planRepository.existsById(planId)) {
+    public void reorderTopics(UUID ownerUserId, UUID planId, ParetoBlock block, List<UUID> orderedTopicIds) {
+        if (!planRepository.existsByIdAndOwnerUserId(planId, ownerUserId)) {
             throw new ResourceNotFoundException("Plano de estudos não encontrado: " + planId);
         }
         if (block == null) {
@@ -172,8 +174,8 @@ public class StudyTopicManagementService {
     }
 
     @Transactional
-    public TopicWithMetricsView archiveTopic(UUID topicId, boolean archived) {
-        StudyTopic existing = topicRepository.findById(topicId)
+    public TopicWithMetricsView archiveTopic(UUID ownerUserId, UUID topicId, boolean archived) {
+        StudyTopic existing = topicRepository.findByIdAndOwnerUserId(topicId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tópico não encontrado: " + topicId));
 
         StudyTopic updated = existing.withArchived(archived, OffsetDateTime.now(clock));
@@ -186,8 +188,8 @@ public class StudyTopicManagementService {
     }
 
     @Transactional
-    public void deleteTopic(UUID topicId) {
-        if (topicRepository.findById(topicId).isEmpty()) {
+    public void deleteTopic(UUID ownerUserId, UUID topicId) {
+        if (topicRepository.findByIdAndOwnerUserId(topicId, ownerUserId).isEmpty()) {
             throw new ResourceNotFoundException("Tópico não encontrado: " + topicId);
         }
         if (executionLogRepository.existsByTopicId(topicId)) {

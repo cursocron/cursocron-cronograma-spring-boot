@@ -1,5 +1,6 @@
 package com.cursocron.interfaces.rest;
 
+import com.cursocron.application.port.CurrentUserIdProvider;
 import com.cursocron.application.usecase.PlanKpiQueryService;
 import com.cursocron.application.usecase.StudyPlanManagementService;
 import com.cursocron.domain.ingestion.PlanIngestionService;
@@ -44,22 +45,26 @@ public class PlanController {
     private final PlanIngestionService planIngestionService;
     private final StudyPlanManagementService planManagementService;
     private final PlanKpiQueryService planKpiQueryService;
+    private final CurrentUserIdProvider currentUserIdProvider;
 
     public PlanController(
             PlanIngestionService planIngestionService,
             StudyPlanManagementService planManagementService,
-            PlanKpiQueryService planKpiQueryService
+            PlanKpiQueryService planKpiQueryService,
+            CurrentUserIdProvider currentUserIdProvider
     ) {
         this.planIngestionService = planIngestionService;
         this.planManagementService = planManagementService;
         this.planKpiQueryService = planKpiQueryService;
+        this.currentUserIdProvider = currentUserIdProvider;
     }
 
     @GetMapping
     public List<StudyPlanSummaryResponse> listPlans(
             @RequestParam(name = "status", required = false) PlanStatus status
     ) {
-        return planManagementService.listPlans(status).stream()
+        UUID ownerUserId = currentUserIdProvider.getCurrentUserId();
+        return planManagementService.listPlans(ownerUserId, status).stream()
                 .map(StudyPlanSummaryResponse::from)
                 .toList();
     }
@@ -67,6 +72,7 @@ public class PlanController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StudyPlanDetailResponse createPlan(@Valid @RequestBody CreatePlanRequest request) {
+        UUID ownerUserId = currentUserIdProvider.getCurrentUserId();
         List<StudyTopicDraft> topicDrafts = mapTopicDrafts(request.topics());
         StudyPlanDraft draft = new StudyPlanDraft(
                 request.title(),
@@ -76,7 +82,7 @@ public class PlanController {
         );
         StudyPlan created = planIngestionService.ingest(draft);
         return StudyPlanDetailResponse.from(
-                planManagementService.getPlanDetail(created.id(), KpiScope.PRINCIPAL, false)
+                planManagementService.getPlanDetail(ownerUserId, created.id(), KpiScope.PRINCIPAL, false)
         );
     }
 
@@ -87,7 +93,12 @@ public class PlanController {
             @RequestParam(name = "includeArchivedTopics", defaultValue = "false") boolean includeArchivedTopics
     ) {
         return StudyPlanDetailResponse.from(
-                planManagementService.getPlanDetail(planId, scope, includeArchivedTopics)
+                planManagementService.getPlanDetail(
+                        currentUserIdProvider.getCurrentUserId(),
+                        planId,
+                        scope,
+                        includeArchivedTopics
+                )
         );
     }
 
@@ -96,7 +107,9 @@ public class PlanController {
             @PathVariable UUID planId,
             @RequestParam(name = "scope", defaultValue = "PRINCIPAL") KpiScope scope
     ) {
-        return PlanKpisResponse.from(planKpiQueryService.calculatePlanKpis(planId, scope));
+        return PlanKpisResponse.from(
+                planKpiQueryService.calculatePlanKpis(currentUserIdProvider.getCurrentUserId(), planId, scope)
+        );
     }
 
     @PutMapping("/{planId}")
@@ -105,7 +118,12 @@ public class PlanController {
             @Valid @RequestBody UpdatePlanRequest request
     ) {
         return StudyPlanSummaryResponse.from(
-                planManagementService.updatePlanMetadata(planId, request.title(), request.targetExam())
+                planManagementService.updatePlanMetadata(
+                        currentUserIdProvider.getCurrentUserId(),
+                        planId,
+                        request.title(),
+                        request.targetExam()
+                )
         );
     }
 
@@ -115,14 +133,18 @@ public class PlanController {
             @Valid @RequestBody UpdatePlanStatusRequest request
     ) {
         return StudyPlanSummaryResponse.from(
-                planManagementService.updatePlanStatus(planId, request.status())
+                planManagementService.updatePlanStatus(
+                        currentUserIdProvider.getCurrentUserId(),
+                        planId,
+                        request.status()
+                )
         );
     }
 
     @DeleteMapping("/{planId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deletePlan(@PathVariable UUID planId) {
-        planManagementService.deletePlan(planId);
+        planManagementService.deletePlan(currentUserIdProvider.getCurrentUserId(), planId);
     }
 
     private List<StudyTopicDraft> mapTopicDrafts(List<CreateTopicRequest> topics) {

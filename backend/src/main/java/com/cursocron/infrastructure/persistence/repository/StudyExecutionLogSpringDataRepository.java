@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -93,6 +94,8 @@ public interface StudyExecutionLogSpringDataRepository extends Repository<StudyE
     boolean existsByScheduleId(UUID scheduleId);
 
     boolean existsByScheduledSessionId(UUID scheduledSessionId);
+
+    Optional<StudyExecutionLogJpaEntity> findByScheduledSessionId(UUID scheduledSessionId);
 
     @Modifying
     @Query("DELETE FROM StudyExecutionLogJpaEntity l WHERE l.scheduledSessionId = :scheduledSessionId")

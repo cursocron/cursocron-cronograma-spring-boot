@@ -178,8 +178,8 @@ public class CyclicScheduleManagementService {
     }
 
     @Transactional(readOnly = true)
-    public List<ScheduleSummaryView> listSchedules(UUID planId, ScheduleStatus status) {
-        List<CyclicSchedule> schedules = scheduleRepository.findAll(planId, status);
+    public List<ScheduleSummaryView> listSchedules(UUID ownerUserId, UUID planId, ScheduleStatus status) {
+        List<CyclicSchedule> schedules = scheduleRepository.findAllByOwnerUserId(ownerUserId, planId, status);
         if (schedules.isEmpty()) {
             return List.of();
         }
@@ -197,15 +197,15 @@ public class CyclicScheduleManagementService {
     }
 
     @Transactional(readOnly = true)
-    public ScheduleDetailView getScheduleDetail(UUID scheduleId) {
-        CyclicSchedule schedule = scheduleRepository.findById(scheduleId)
+    public ScheduleDetailView getScheduleDetail(UUID ownerUserId, UUID scheduleId) {
+        CyclicSchedule schedule = scheduleRepository.findByIdAndOwnerUserId(scheduleId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cronograma cíclico não encontrado: " + scheduleId));
         return buildDetailView(schedule, null);
     }
 
     @Transactional
-    public ScheduleDetailView createSchedule(CreateScheduleCommand cmd) {
-        StudyPlan plan = planRepository.findById(cmd.planId())
+    public ScheduleDetailView createSchedule(UUID ownerUserId, CreateScheduleCommand cmd) {
+        StudyPlan plan = planRepository.findByIdAndOwnerUserId(cmd.planId(), ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Plano de estudos não encontrado: " + cmd.planId()));
 
         ZoneId zoneId = parseZoneId(cmd.timezone());
@@ -248,8 +248,8 @@ public class CyclicScheduleManagementService {
     }
 
     @Transactional
-    public ScheduleDetailView updateSchedule(UUID scheduleId, UpdateScheduleCommand cmd) {
-        CyclicSchedule existing = scheduleRepository.findById(scheduleId)
+    public ScheduleDetailView updateSchedule(UUID ownerUserId, UUID scheduleId, UpdateScheduleCommand cmd) {
+        CyclicSchedule existing = scheduleRepository.findByIdAndOwnerUserId(scheduleId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cronograma cíclico não encontrado: " + scheduleId));
 
         StudyPlan plan = planRepository.findById(existing.planId())
@@ -297,6 +297,7 @@ public class CyclicScheduleManagementService {
 
     @Transactional
     public ScheduleSummaryView updateScheduleStatus(
+            UUID ownerUserId,
             UUID scheduleId,
             ScheduleStatus newStatus,
             LocalDate referenceDate
@@ -305,7 +306,7 @@ public class CyclicScheduleManagementService {
             throw new DomainValidationException("status", "Status do cronograma é obrigatório.");
         }
 
-        CyclicSchedule existing = scheduleRepository.findById(scheduleId)
+        CyclicSchedule existing = scheduleRepository.findByIdAndOwnerUserId(scheduleId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cronograma cíclico não encontrado: " + scheduleId));
 
         List<StudyTopic> planTopics = topicRepository.findByPlanId(existing.planId());
@@ -353,8 +354,8 @@ public class CyclicScheduleManagementService {
     }
 
     @Transactional
-    public void deleteSchedule(UUID scheduleId) {
-        if (scheduleRepository.findById(scheduleId).isEmpty()) {
+    public void deleteSchedule(UUID ownerUserId, UUID scheduleId) {
+        if (scheduleRepository.findByIdAndOwnerUserId(scheduleId, ownerUserId).isEmpty()) {
             throw new ResourceNotFoundException("Cronograma cíclico não encontrado: " + scheduleId);
         }
         if (executionLogRepository.existsByScheduleId(scheduleId)) {
@@ -369,6 +370,7 @@ public class CyclicScheduleManagementService {
 
     @Transactional(readOnly = true)
     public List<ScheduledSessionView> listSessions(
+            UUID ownerUserId,
             LocalDate from,
             LocalDate to,
             UUID planId,
@@ -388,13 +390,13 @@ public class CyclicScheduleManagementService {
             );
         }
 
-        List<ScheduledSession> rawSessions = sessionRepository.findByDateRange(from, to, planId, scheduleId);
+        List<ScheduledSession> rawSessions = sessionRepository.findByDateRangeAndOwnerUserId(ownerUserId, from, to, planId, scheduleId);
         if (rawSessions.isEmpty()) {
             return List.of();
         }
 
         Map<UUID, CyclicSchedule> schedulesById = new HashMap<>();
-        for (CyclicSchedule s : scheduleRepository.findAll(null, null)) {
+        for (CyclicSchedule s : scheduleRepository.findAllByOwnerUserId(ownerUserId, null, null)) {
             schedulesById.put(s.id(), s);
         }
 
@@ -434,7 +436,7 @@ public class CyclicScheduleManagementService {
         for (ScheduledSession s : visibleSessions) {
             conflictCandidates.put(s.id(), s);
         }
-        for (ScheduledSession overlapping : sessionRepository.findOverlappingWindow(minStart, maxEnd)) {
+        for (ScheduledSession overlapping : sessionRepository.findOverlappingWindow(ownerUserId, minStart, maxEnd)) {
             CyclicSchedule sch = schedulesById.get(overlapping.scheduleId());
             if (sch != null && (sch.status() == ScheduleStatus.ATIVO
                     || overlapping.isTerminal()
@@ -451,11 +453,12 @@ public class CyclicScheduleManagementService {
 
     @Transactional
     public ScheduledSessionView updateSessionPeriod(
+            UUID ownerUserId,
             UUID sessionId,
             OffsetDateTime plannedStartAt,
             OffsetDateTime plannedEndAt
     ) {
-        ScheduledSession existing = sessionRepository.findById(sessionId)
+        ScheduledSession existing = sessionRepository.findByIdAndOwnerUserId(sessionId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sessão agendada não encontrada: " + sessionId));
 
         if (existing.isTerminal()) {
@@ -497,11 +500,11 @@ public class CyclicScheduleManagementService {
         ScheduledSession saved = sessionRepository.save(updated);
 
         Map<UUID, CyclicSchedule> schedulesById = new HashMap<>();
-        for (CyclicSchedule s : scheduleRepository.findAll(null, null)) {
+        for (CyclicSchedule s : scheduleRepository.findAllByOwnerUserId(ownerUserId, null, null)) {
             schedulesById.put(s.id(), s);
         }
 
-        List<ScheduledSession> overlapping = sessionRepository.findOverlappingWindow(plannedStartAt, plannedEndAt)
+        List<ScheduledSession> overlapping = sessionRepository.findOverlappingWindow(ownerUserId, plannedStartAt, plannedEndAt)
                 .stream()
                 .filter(s -> {
                     if (s.id().equals(saved.id())) {
@@ -868,12 +871,12 @@ public class CyclicScheduleManagementService {
         );
     }
 
-    List<ScheduledSessionView> enrichSessionsWithConflicts(List<ScheduledSession> sessions) {
+    List<ScheduledSessionView> enrichSessionsWithConflicts(UUID ownerUserId, List<ScheduledSession> sessions) {
         if (sessions == null || sessions.isEmpty()) {
             return List.of();
         }
         Map<UUID, CyclicSchedule> schedulesById = new HashMap<>();
-        for (CyclicSchedule s : scheduleRepository.findAll(null, null)) {
+        for (CyclicSchedule s : scheduleRepository.findAllByOwnerUserId(ownerUserId, null, null)) {
             schedulesById.put(s.id(), s);
         }
 
@@ -890,7 +893,7 @@ public class CyclicScheduleManagementService {
         for (ScheduledSession s : sessions) {
             conflictCandidates.put(s.id(), s);
         }
-        for (ScheduledSession overlapping : sessionRepository.findOverlappingWindow(minStart, maxEnd)) {
+        for (ScheduledSession overlapping : sessionRepository.findOverlappingWindow(ownerUserId, minStart, maxEnd)) {
             CyclicSchedule sch = schedulesById.get(overlapping.scheduleId());
             if (sch != null && (sch.status() == ScheduleStatus.ATIVO || overlapping.isTerminal())) {
                 conflictCandidates.putIfAbsent(overlapping.id(), overlapping);

@@ -31,7 +31,11 @@ public interface StudyTopicRepositoryPort {
 
     Optional<StudyTopic> findById(UUID topicId);
 
+    Optional<StudyTopic> findByIdAndOwnerUserId(UUID topicId, UUID ownerUserId);
+
     List<StudyTopic> findByPlanId(UUID planId);
+
+    List<StudyTopic> findByPlanIdAndOwnerUserId(UUID planId, UUID ownerUserId);
 
     List<StudyTopic> findByPlanIdAndBlock(UUID planId, ParetoBlock block);
 

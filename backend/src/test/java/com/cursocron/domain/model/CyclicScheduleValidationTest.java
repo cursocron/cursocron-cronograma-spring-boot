@@ -199,7 +199,7 @@ class CyclicScheduleValidationTest {
         assertThat(withValidSourceDay.slotsFor(LocalDate.of(2026, 12, 20))).hasSize(1);
 
         // 3. Service validation: topic not belonging to plan & active schedule with only DOMINADO topics -> rejected
-        StudyPlan plan = new StudyPlan(planId, "Plano 80/20", "FCC", PlanStatus.ATIVO, PlanOrigin.MANUAL, NOW, NOW, List.of());
+        StudyPlan plan = new StudyPlan(planId, UUID.randomUUID(), "Plano 80/20", "FCC", PlanStatus.ATIVO, PlanOrigin.MANUAL, NOW, NOW, List.of());
         StudyTopic dominatedTopic = new StudyTopic(
                 UUID.randomUUID(), planId, ParetoBlock.PRINCIPAL, "Direito", "Dominado",
                 TopicPriority.ALTA, 0, "Revisão", 50, TopicStatus.DOMINADO, false, NOW, NOW
@@ -212,7 +212,7 @@ class CyclicScheduleValidationTest {
         CyclicScheduleManagementService service = buildMinimalService(plan, List.of(dominatedTopic));
 
         // Foreign topic rejected
-        assertThatThrownBy(() -> service.createSchedule(new CreateScheduleCommand(
+        assertThatThrownBy(() -> service.createSchedule(plan.ownerUserId(), new CreateScheduleCommand(
                 planId,
                 "Cronograma Inválido",
                 LocalDate.of(2026, 12, 15),
@@ -226,7 +226,7 @@ class CyclicScheduleValidationTest {
         ))).isInstanceOf(DomainValidationException.class);
 
         // Only DOMINADO topics on active schedule rejected
-        assertThatThrownBy(() -> service.createSchedule(new CreateScheduleCommand(
+        assertThatThrownBy(() -> service.createSchedule(plan.ownerUserId(), new CreateScheduleCommand(
                 planId,
                 "Cronograma Só Dominados",
                 LocalDate.of(2026, 12, 15),
@@ -288,9 +288,13 @@ class CyclicScheduleValidationTest {
         StudyPlanRepositoryPort planRepo = new StudyPlanRepositoryPort() {
             @Override public StudyPlan save(StudyPlan p) { return p; }
             @Override public Optional<StudyPlan> findById(UUID id) { return id.equals(plan.id()) ? Optional.of(plan) : Optional.empty(); }
+            @Override public Optional<StudyPlan> findByIdAndOwnerUserId(UUID id, UUID ownerId) { return id.equals(plan.id()) && ownerId.equals(plan.ownerUserId()) ? Optional.of(plan) : Optional.empty(); }
             @Override public List<StudyPlan> findAllOrderByCreatedAtDesc() { return List.of(plan); }
+            @Override public List<StudyPlan> findByOwnerUserIdOrderByCreatedAtDesc(UUID ownerId) { return List.of(plan); }
             @Override public List<StudyPlan> findByStatusOrderByCreatedAtDesc(PlanStatus s) { return List.of(plan); }
+            @Override public List<StudyPlan> findByOwnerUserIdAndStatusOrderByCreatedAtDesc(UUID ownerId, PlanStatus s) { return List.of(plan); }
             @Override public boolean existsById(UUID id) { return id.equals(plan.id()); }
+            @Override public boolean existsByIdAndOwnerUserId(UUID id, UUID ownerId) { return id.equals(plan.id()) && ownerId.equals(plan.ownerUserId()); }
             @Override public boolean hasExecutionHistory(UUID id) { return false; }
             @Override public void deleteById(UUID id) {}
         };
@@ -298,7 +302,9 @@ class CyclicScheduleValidationTest {
             @Override public StudyTopic save(StudyTopic t) { return t; }
             @Override public List<StudyTopic> saveAll(List<StudyTopic> t) { return t; }
             @Override public Optional<StudyTopic> findById(UUID id) { return planTopics.stream().filter(t -> t.id().equals(id)).findFirst(); }
+            @Override public Optional<StudyTopic> findByIdAndOwnerUserId(UUID id, UUID ownerId) { return findById(id); }
             @Override public List<StudyTopic> findByPlanId(UUID id) { return id.equals(plan.id()) ? planTopics : List.of(); }
+            @Override public List<StudyTopic> findByPlanIdAndOwnerUserId(UUID id, UUID ownerId) { return findByPlanId(id); }
             @Override public List<StudyTopic> findByPlanIdAndBlock(UUID id, ParetoBlock b) { return List.of(); }
             @Override public int findMaxDisplayOrder(UUID id, ParetoBlock b) { return 0; }
             @Override public boolean hasExecutionHistory(UUID id) { return false; }
@@ -309,9 +315,12 @@ class CyclicScheduleValidationTest {
         CyclicScheduleRepositoryPort scheduleRepo = new CyclicScheduleRepositoryPort() {
             @Override public CyclicSchedule save(CyclicSchedule s) { return s; }
             @Override public Optional<CyclicSchedule> findById(UUID id) { return Optional.empty(); }
+            @Override public Optional<CyclicSchedule> findByIdAndOwnerUserId(UUID id, UUID ownerId) { return Optional.empty(); }
             @Override public List<CyclicSchedule> findAll(UUID p, ScheduleStatus st) { return List.of(); }
+            @Override public List<CyclicSchedule> findAllByOwnerUserId(UUID o, UUID p, ScheduleStatus st) { return List.of(); }
             @Override public List<CyclicSchedule> findActiveByPlanId(UUID p) { return List.of(); }
             @Override public List<CyclicSchedule> findAllActive() { return List.of(); }
+            @Override public List<CyclicSchedule> findAllActiveByOwnerUserId(UUID o) { return List.of(); }
             @Override public boolean hasExecutionHistory(UUID id) { return false; }
             @Override public void deleteById(UUID id) {}
         };
@@ -319,9 +328,11 @@ class CyclicScheduleValidationTest {
             @Override public ScheduledSession save(ScheduledSession s) { return s; }
             @Override public List<ScheduledSession> saveAll(List<ScheduledSession> s) { return s; }
             @Override public Optional<ScheduledSession> findById(UUID id) { return Optional.empty(); }
+            @Override public Optional<ScheduledSession> findByIdAndOwnerUserId(UUID id, UUID o) { return Optional.empty(); }
             @Override public List<ScheduledSession> findByScheduleId(UUID id) { return List.of(); }
             @Override public List<ScheduledSession> findByDateRange(LocalDate f, LocalDate t, UUID p, UUID s) { return List.of(); }
-            @Override public List<ScheduledSession> findOverlappingWindow(OffsetDateTime ws, OffsetDateTime we) { return List.of(); }
+            @Override public List<ScheduledSession> findByDateRangeAndOwnerUserId(UUID o, LocalDate f, LocalDate t, UUID p, UUID s) { return List.of(); }
+            @Override public List<ScheduledSession> findOverlappingWindow(UUID ownerUserId, OffsetDateTime ws, OffsetDateTime we) { return List.of(); }
             @Override public List<ScheduledSession> findPendingBeforeDateByScheduleIds(Collection<UUID> ids, LocalDate r) { return List.of(); }
             @Override public Optional<ScheduledSession> findFirstPendingAfterDateByScheduleIds(Collection<UUID> ids, LocalDate r) { return Optional.empty(); }
             @Override public Optional<LocalDate> findMaxScheduledDateByScheduleId(UUID id) { return Optional.empty(); }
@@ -336,11 +347,13 @@ class CyclicScheduleValidationTest {
             @Override public Map<UUID, TopicQuestionAggregate> aggregateByPlanId(UUID id) { return Map.of(); }
             @Override public TopicQuestionAggregate aggregateByTopicId(UUID id) { return TopicQuestionAggregate.empty(id); }
             @Override public List<StudyExecutionLog> findRecentByTopicId(UUID id, int limit) { return List.of(); }
+            @Override public List<StudyExecutionLog> findRecentByTopicIdAndOwnerUserId(UUID id, UUID o, int limit) { return List.of(); }
             @Override public Map<UUID, List<StudyExecutionLog>> findRecentByTopicIds(Set<UUID> ids, int limit) { return Map.of(); }
             @Override public boolean existsByPlanId(UUID id) { return false; }
             @Override public boolean existsByTopicId(UUID id) { return false; }
             @Override public boolean existsByScheduleId(UUID id) { return false; }
             @Override public boolean existsByScheduledSessionId(UUID id) { return false; }
+            @Override public Optional<StudyExecutionLog> findByScheduledSessionId(UUID id) { return Optional.empty(); }
             @Override public void deleteByScheduledSessionId(UUID id) {}
             @Override public ExecutionLogPage findByPlanIdFiltered(UUID p, UUID t, UUID s, ExecutionOutcome o, int pg, int sz) {
                 return new ExecutionLogPage(List.of(), 0, sz, 0, 0);

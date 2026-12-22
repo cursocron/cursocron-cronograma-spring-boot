@@ -6,7 +6,6 @@ import {
   BookmarkX,
   CalendarClock,
   FastForward,
-  RefreshCw,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -42,7 +41,6 @@ interface StrategyOption {
   value: RescheduleStrategy;
   title: string;
   description: string;
-  recommended?: boolean;
   icon: typeof FastForward;
 }
 
@@ -60,14 +58,6 @@ const STRATEGY_OPTIONS: StrategyOption[] = [
     description:
       "Move a sessão pendente para o próximo dia/horário disponível deste cronograma e desloca toda a previsão futura pendente em cascata até a data fim, pulando dias de folga.",
     icon: FastForward,
-  },
-  {
-    value: "REABSORB_CIRCULAR",
-    title: "Reabsorver no ciclo (Fila Circular)",
-    description:
-      "Registra esta sessão como não concluída e reinsere o tópico no próximo slot livre até a data fim (ou mantém como está se não houver vaga no período), mantendo intactas as datas já atribuídas.",
-    recommended: true,
-    icon: RefreshCw,
   },
   {
     value: "KEEP_AS_IS",
@@ -299,11 +289,6 @@ export function MissedSessionModal({
                       >
                         {option.title}
                       </span>
-                      {option.recommended ? (
-                        <span className="px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold">
-                          Recomendado
-                        </span>
-                      ) : null}
                     </div>
                     <p
                       className={`text-xs sm:text-sm leading-relaxed ${

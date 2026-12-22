@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MissedSessionModal } from "@/components/today/MissedSessionModal";
 import type { ScheduledSessionResponse } from "@/lib/api/types";
+import { missSessionRequestSchema } from "@/lib/validation/executionSchemas";
 
 function buildSession(
   overrides: Partial<ScheduledSessionResponse> = {}
@@ -40,7 +41,7 @@ function buildSession(
 }
 
 describe("MissedSessionModal", () => {
-  it("renders all 3 deterministic strategy options with clear explanations, history guarantee, and blocks confirmation until one is selected", async () => {
+  it("renders only the available strategy options with clear explanations, history guarantee, and blocks confirmation until one is selected", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
@@ -63,26 +64,24 @@ describe("MissedSessionModal", () => {
       })
     ).toBeInTheDocument();
 
-    // All 3 required options are rendered with clear impact explanations
+    // The available options explain their impact on the pending schedule.
     expect(screen.getByText("Empurrar fila (+1 dia)")).toBeInTheDocument();
     expect(
       screen.getByText(/desloca toda a previsão futura pendente em cascata/i)
-    ).toBeInTheDocument();
-
-    expect(
-      screen.getByText("Reabsorver no ciclo (Fila Circular)")
-    ).toBeInTheDocument();
-    expect(screen.getByText("Recomendado")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /reinsere o tópico no próximo slot livre até a data fim/i
-      )
     ).toBeInTheDocument();
 
     expect(screen.getByText("Manter como está")).toBeInTheDocument();
     expect(
       screen.getByText(/mantém toda a agenda futura completamente intacta/i)
     ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Reabsorver no ciclo (Fila Circular)")
+    ).not.toBeInTheDocument();
+    expect(
+      missSessionRequestSchema.safeParse({
+        strategy: "REABSORB_CIRCULAR",
+      }).success
+    ).toBe(false);
 
     // Historical immutability notice
     expect(
@@ -125,31 +124,6 @@ describe("MissedSessionModal", () => {
 
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onConfirm).toHaveBeenCalledWith(session.id, "PUSH_QUEUE");
-  });
-
-  it("dispatches REABSORB_CIRCULAR when selected and confirmed", async () => {
-    const user = userEvent.setup();
-    const onConfirm = vi.fn().mockResolvedValue(undefined);
-    const session = buildSession();
-
-    render(
-      <MissedSessionModal
-        open={true}
-        session={session}
-        submitting={false}
-        serverError={null}
-        onClose={vi.fn()}
-        onConfirm={onConfirm}
-      />
-    );
-
-    await user.click(screen.getByTestId("strategy-option-REABSORB_CIRCULAR"));
-    await user.click(
-      screen.getByRole("button", { name: /Confirmar Reagendamento/i })
-    );
-
-    expect(onConfirm).toHaveBeenCalledTimes(1);
-    expect(onConfirm).toHaveBeenCalledWith(session.id, "REABSORB_CIRCULAR");
   });
 
   it("dispatches KEEP_AS_IS when selected and confirmed and displays server errors cleanly", async () => {

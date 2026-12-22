@@ -1,5 +1,6 @@
 package com.cursocron.interfaces.rest;
 
+import com.cursocron.application.port.CurrentUserIdProvider;
 import com.cursocron.application.usecase.SessionExecutionService;
 import com.cursocron.application.usecase.SessionExecutionService.PunctualCheckInCommand;
 import com.cursocron.application.usecase.StudyTopicManagementService;
@@ -22,13 +23,16 @@ public class TopicController {
 
     private final StudyTopicManagementService topicService;
     private final SessionExecutionService sessionExecutionService;
+    private final CurrentUserIdProvider currentUserIdProvider;
 
     public TopicController(
             StudyTopicManagementService topicService,
-            SessionExecutionService sessionExecutionService
+            SessionExecutionService sessionExecutionService,
+            CurrentUserIdProvider currentUserIdProvider
     ) {
         this.topicService = topicService;
         this.sessionExecutionService = sessionExecutionService;
+        this.currentUserIdProvider = currentUserIdProvider;
     }
 
     @PostMapping("/plans/{planId}/topics")
@@ -38,6 +42,7 @@ public class TopicController {
             @Valid @RequestBody CreateTopicRequest req
     ) {
         var created = topicService.createTopic(
+                currentUserIdProvider.getCurrentUserId(),
                 planId,
                 req.block(),
                 req.subject(),
@@ -56,7 +61,7 @@ public class TopicController {
             @PathVariable UUID planId,
             @Valid @RequestBody ReorderTopicsRequest req
     ) {
-        topicService.reorderTopics(planId, req.block(), req.orderedTopicIds());
+        topicService.reorderTopics(currentUserIdProvider.getCurrentUserId(), planId, req.block(), req.orderedTopicIds());
     }
 
     @PutMapping("/topics/{topicId}")
@@ -65,6 +70,7 @@ public class TopicController {
             @Valid @RequestBody UpdateTopicRequest req
     ) {
         var updated = topicService.updateTopic(
+                currentUserIdProvider.getCurrentUserId(),
                 topicId,
                 req.block(),
                 req.subject(),
@@ -83,14 +89,14 @@ public class TopicController {
             @PathVariable UUID topicId,
             @Valid @RequestBody ArchiveTopicRequest req
     ) {
-        var updated = topicService.archiveTopic(topicId, req.archived());
+        var updated = topicService.archiveTopic(currentUserIdProvider.getCurrentUserId(), topicId, req.archived());
         return StudyTopicResponse.from(updated);
     }
 
     @DeleteMapping("/topics/{topicId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeTopic(@PathVariable UUID topicId) {
-        topicService.deleteTopic(topicId);
+        topicService.deleteTopic(currentUserIdProvider.getCurrentUserId(), topicId);
     }
 
     @PostMapping("/topics/{topicId}/punctual-check-ins")
@@ -106,7 +112,9 @@ public class TopicController {
                 req.questionsCorrect(),
                 req.resultingTopicStatus()
         );
-        return CheckInResultResponse.from(sessionExecutionService.recordPunctualStudy(topicId, cmd));
+        return CheckInResultResponse.from(
+                sessionExecutionService.recordPunctualStudy(currentUserIdProvider.getCurrentUserId(), topicId, cmd)
+        );
     }
 }
 

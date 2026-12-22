@@ -120,6 +120,7 @@ class DefaultCyclicScheduleEngineTest {
         assertEquals(customStart, created.plannedStartAt());
         assertEquals(customEnd, created.plannedEndAt());
         assertEquals(SessionStatus.PENDENTE, created.status());
+        assertEquals(outcome.immutableLogEntry().id(), created.id());
     }
 
     @Test
@@ -211,10 +212,11 @@ class DefaultCyclicScheduleEngineTest {
                 now
         );
 
-        assertEquals(1, outcome.unplacedCount());
+        assertEquals(0, outcome.unplacedCount());
         assertFalse(outcome.noSlotAvailable());
-        assertNull(outcome.updatedScheduleEndDate());
-        assertEquals(1, outcome.sessionsToCreateOrUpdate().size());
+        assertEquals(LocalDate.of(2026, 12, 18), outcome.updatedScheduleEndDate());
+        assertEquals(2, outcome.sessionsToCreateOrUpdate().size());
         assertEquals(LocalDate.of(2026, 12, 17), outcome.sessionsToCreateOrUpdate().get(0).scheduledDate());
+        assertEquals(LocalDate.of(2026, 12, 18), outcome.sessionsToCreateOrUpdate().get(1).scheduledDate());
     }
 }

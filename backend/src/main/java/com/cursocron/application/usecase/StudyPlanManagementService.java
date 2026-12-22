@@ -74,10 +74,10 @@ public class StudyPlanManagementService {
     }
 
     @Transactional(readOnly = true)
-    public List<PlanSummaryView> listPlans(PlanStatus statusFilter) {
+    public List<PlanSummaryView> listPlans(UUID ownerUserId, PlanStatus statusFilter) {
         List<StudyPlan> plans = statusFilter == null
-                ? planRepository.findAllOrderByCreatedAtDesc()
-                : planRepository.findByStatusOrderByCreatedAtDesc(statusFilter);
+                ? planRepository.findByOwnerUserIdOrderByCreatedAtDesc(ownerUserId)
+                : planRepository.findByOwnerUserIdAndStatusOrderByCreatedAtDesc(ownerUserId, statusFilter);
 
         return plans.stream()
                 .map(this::toSummaryView)
@@ -85,8 +85,8 @@ public class StudyPlanManagementService {
     }
 
     @Transactional(readOnly = true)
-    public PlanDetailView getPlanDetail(UUID planId, KpiScope scope, boolean includeArchivedTopics) {
-        StudyPlan plan = planRepository.findById(planId)
+    public PlanDetailView getPlanDetail(UUID ownerUserId, UUID planId, KpiScope scope, boolean includeArchivedTopics) {
+        StudyPlan plan = planRepository.findByIdAndOwnerUserId(planId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Plano de estudos não encontrado: " + planId));
 
         KpiScope effectiveScope = scope != null ? scope : KpiScope.PRINCIPAL;
@@ -124,8 +124,8 @@ public class StudyPlanManagementService {
     }
 
     @Transactional
-    public PlanSummaryView updatePlanMetadata(UUID planId, String title, String targetExam) {
-        StudyPlan existing = planRepository.findById(planId)
+    public PlanSummaryView updatePlanMetadata(UUID ownerUserId, UUID planId, String title, String targetExam) {
+        StudyPlan existing = planRepository.findByIdAndOwnerUserId(planId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Plano de estudos não encontrado: " + planId));
 
         StudyPlan updated = existing.withMetadata(title, targetExam, OffsetDateTime.now(clock));
@@ -134,8 +134,8 @@ public class StudyPlanManagementService {
     }
 
     @Transactional
-    public PlanSummaryView updatePlanStatus(UUID planId, PlanStatus status) {
-        StudyPlan existing = planRepository.findById(planId)
+    public PlanSummaryView updatePlanStatus(UUID ownerUserId, UUID planId, PlanStatus status) {
+        StudyPlan existing = planRepository.findByIdAndOwnerUserId(planId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Plano de estudos não encontrado: " + planId));
 
         StudyPlan updated = existing.withStatus(status, OffsetDateTime.now(clock));
@@ -144,8 +144,8 @@ public class StudyPlanManagementService {
     }
 
     @Transactional
-    public void deletePlan(UUID planId) {
-        if (!planRepository.existsById(planId)) {
+    public void deletePlan(UUID ownerUserId, UUID planId) {
+        if (!planRepository.existsByIdAndOwnerUserId(planId, ownerUserId)) {
             throw new ResourceNotFoundException("Plano de estudos não encontrado: " + planId);
         }
         if (executionLogRepository.existsByPlanId(planId)) {

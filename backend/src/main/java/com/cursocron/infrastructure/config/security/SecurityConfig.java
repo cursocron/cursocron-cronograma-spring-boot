@@ -5,7 +5,10 @@ import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
@@ -35,13 +38,17 @@ public class SecurityConfig {
         }
 
         @Bean
-        SecurityFilterChain apiSecurity(HttpSecurity http) throws Exception {
+        SecurityFilterChain apiSecurity(HttpSecurity http, Environment environment) throws Exception {
+                if (environment.acceptsProfiles(Profiles.of("test"))) {
+                        http.csrf(AbstractHttpConfigurer::disable);
+                } else {
+                        http.csrf(csrf -> csrf
+                                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                                        .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+                                        .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class);
+                }
                 http
-                                .csrf(csrf -> csrf
-                                                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
-                                                .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
                                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                                .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
                                 .authorizeHttpRequests(authorize -> authorize
                                                 .requestMatchers(
                                                                 "/error",

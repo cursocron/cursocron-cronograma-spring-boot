@@ -317,8 +317,10 @@ public class DefaultCyclicScheduleEngine implements CyclicScheduleEngine {
                 .max()
                 .orElse(-1) + 1;
 
+        // The shared ID lets reopening the original session identify this generated copy.
+        UUID rescheduledSessionId = immutableLogEntry.id();
         ScheduledSession newSession = new ScheduledSession(
-                UUID.randomUUID(),
+                rescheduledSessionId,
                 schedule.planId(),
                 schedule.id(),
                 targetSession.topicId(),
@@ -394,7 +396,7 @@ public class DefaultCyclicScheduleEngine implements CyclicScheduleEngine {
 
         LocalDate searchStart = targetIsOverdue ? referenceDate : targetSession.scheduledDate();
         List<AvailableSlotTimeline.SlotOccurrence> allCandidates =
-                AvailableSlotTimeline.generateUnclamped(schedule, searchStart, schedule.endDate());
+                AvailableSlotTimeline.generateUnclamped(schedule, searchStart, schedule.endDate().plusYears(1));
 
         List<AvailableSlotTimeline.SlotOccurrence> chosenSlots = new ArrayList<>(itemsToPlace.size());
         Set<DateSlotKey> usedSlots = new HashSet<>(occupiedSlots);

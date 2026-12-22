@@ -13,6 +13,7 @@ public class StudyPlanPersistenceMapper {
     public StudyPlanJpaEntity toEntity(StudyPlan plan) {
         return new StudyPlanJpaEntity(
                 plan.id(),
+                plan.ownerUserId(),
                 plan.title(),
                 plan.targetExam(),
                 plan.status(),
@@ -29,6 +30,7 @@ public class StudyPlanPersistenceMapper {
     public StudyPlan toDomain(StudyPlanJpaEntity entity, List<StudyTopic> topics) {
         return new StudyPlan(
                 entity.getId(),
+                entity.getOwnerUserId(),
                 entity.getTitle(),
                 entity.getTargetExam(),
                 entity.getStatus(),

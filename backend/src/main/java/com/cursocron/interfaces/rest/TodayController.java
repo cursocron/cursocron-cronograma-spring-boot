@@ -1,5 +1,6 @@
 package com.cursocron.interfaces.rest;
 
+import com.cursocron.application.port.CurrentUserIdProvider;
 import com.cursocron.application.usecase.TodayDashboardService;
 import com.cursocron.domain.model.KpiScope;
 import com.cursocron.interfaces.rest.dto.TodayDashboardResponse;
@@ -17,9 +18,14 @@ import java.util.UUID;
 public class TodayController {
 
     private final TodayDashboardService todayDashboardService;
+    private final CurrentUserIdProvider currentUserIdProvider;
 
-    public TodayController(TodayDashboardService todayDashboardService) {
+    public TodayController(
+            TodayDashboardService todayDashboardService,
+            CurrentUserIdProvider currentUserIdProvider
+    ) {
         this.todayDashboardService = todayDashboardService;
+        this.currentUserIdProvider = currentUserIdProvider;
     }
 
     @GetMapping
@@ -32,7 +38,14 @@ public class TodayController {
             @RequestParam(name = "timezone", defaultValue = "America/Sao_Paulo") String timezone
     ) {
         return TodayDashboardResponse.from(
-                todayDashboardService.getTodayDashboard(planId, scheduleId, scope, referenceDate, timezone)
+                todayDashboardService.getTodayDashboard(
+                        currentUserIdProvider.getCurrentUserId(),
+                        planId,
+                        scheduleId,
+                        scope,
+                        referenceDate,
+                        timezone
+                )
         );
     }
 }

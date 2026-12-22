@@ -73,6 +73,38 @@ public class CyclicScheduleRepositoryAdapter implements CyclicScheduleRepository
     }
 
     @Override
+    public Optional<CyclicSchedule> findByIdAndOwnerUserId(UUID scheduleId, UUID ownerUserId) {
+        return scheduleRepository.findByIdAndOwnerUserId(scheduleId, ownerUserId)
+                .map(entity -> mapper.toDomain(
+                        entity,
+                        daySlotRepository.findByScheduleIdOrderByDayOfWeekAscPositionAsc(scheduleId),
+                        exceptionRepository.findByScheduleIdOrderByExceptionDateAsc(scheduleId)
+                ));
+    }
+
+    @Override
+    public List<CyclicSchedule> findAllByOwnerUserId(UUID ownerUserId, UUID planId, ScheduleStatus status) {
+        return scheduleRepository.findAllByOwnerUserId(ownerUserId, planId, status).stream()
+                .map(entity -> mapper.toDomain(
+                        entity,
+                        daySlotRepository.findByScheduleIdOrderByDayOfWeekAscPositionAsc(entity.getId()),
+                        exceptionRepository.findByScheduleIdOrderByExceptionDateAsc(entity.getId())
+                ))
+                .toList();
+    }
+
+    @Override
+    public List<CyclicSchedule> findAllActiveByOwnerUserId(UUID ownerUserId) {
+        return scheduleRepository.findAllActiveByOwnerUserId(ownerUserId).stream()
+                .map(entity -> mapper.toDomain(
+                        entity,
+                        daySlotRepository.findByScheduleIdOrderByDayOfWeekAscPositionAsc(entity.getId()),
+                        exceptionRepository.findByScheduleIdOrderByExceptionDateAsc(entity.getId())
+                ))
+                .toList();
+    }
+
+    @Override
     public List<CyclicSchedule> findAll(UUID planId, ScheduleStatus status) {
         List<CyclicScheduleJpaEntity> entities;
         if (planId != null && status != null) {

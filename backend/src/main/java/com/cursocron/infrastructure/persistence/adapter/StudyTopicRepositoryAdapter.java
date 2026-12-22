@@ -54,8 +54,20 @@ public class StudyTopicRepositoryAdapter implements StudyTopicRepositoryPort {
     }
 
     @Override
+    public Optional<StudyTopic> findByIdAndOwnerUserId(UUID topicId, UUID ownerUserId) {
+        return jpaRepository.findByIdAndOwnerUserId(topicId, ownerUserId).map(mapper::toDomain);
+    }
+
+    @Override
     public List<StudyTopic> findByPlanId(UUID planId) {
         return jpaRepository.findByPlanIdOrderByDisplayOrderAscCreatedAtAsc(planId).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<StudyTopic> findByPlanIdAndOwnerUserId(UUID planId, UUID ownerUserId) {
+        return jpaRepository.findByPlanIdAndOwnerUserId(planId, ownerUserId).stream()
                 .map(mapper::toDomain)
                 .toList();
     }
