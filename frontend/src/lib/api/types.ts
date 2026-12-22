@@ -35,6 +35,7 @@ export interface ProblemDetail {
   detail?: string;
   code?: string;
   fieldErrors?: FieldErrorItem[];
+  errors?: Record<string, string | string[]> | FieldErrorItem[];
 }
 
 export interface CreateTopicRequest {

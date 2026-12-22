@@ -79,19 +79,30 @@ export async function apiRequest<T>(
   if (!SAFE_METHODS.has(method.toUpperCase())) {
     let xsrfToken = getCookie("XSRF-TOKEN");
 
-    // Se o cookie ainda não existe, busca via endpoint dedicado
+    // The security filter can issue the cookie even if the CSRF endpoint returns 404.
     if (!xsrfToken) {
-      await fetch(buildUrl("/api/v1/auth/csrf"), {
+      const csrfResponse = await fetch(buildUrl("/auth/csrf"), {
         method: "GET",
         credentials: "include",
         cache: "no-store",
+        signal,
       });
       xsrfToken = getCookie("XSRF-TOKEN");
+      if (!csrfResponse.ok && !(csrfResponse.status === 404 && xsrfToken)) {
+        throw new ApiError(csrfResponse.status, {
+          status: csrfResponse.status,
+          title: "Não foi possível iniciar uma solicitação segura.",
+        });
+      }
     }
 
-    if (xsrfToken) {
-      requestHeaders["X-XSRF-TOKEN"] = xsrfToken;
+    if (!xsrfToken) {
+      throw new ApiError(403, {
+        status: 403,
+        title: "Não foi possível iniciar uma solicitação segura.",
+      });
     }
+    requestHeaders["X-XSRF-TOKEN"] = xsrfToken;
   }
 
   const response = await fetch(url, {
