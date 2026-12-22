@@ -3,6 +3,16 @@ import type { ProblemDetail } from "./types";
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "/api/v1";
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
+
+function getCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.split("=")[1]) : null;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -65,12 +75,43 @@ export async function apiRequest<T>(
     requestHeaders["Content-Type"] = "application/json";
   }
 
+  // Se for método mutável, garante que o token CSRF esteja no header
+  if (!SAFE_METHODS.has(method.toUpperCase())) {
+    let xsrfToken = getCookie("XSRF-TOKEN");
+
+    // The security filter can issue the cookie even if the CSRF endpoint returns 404.
+    if (!xsrfToken) {
+      const csrfResponse = await fetch(buildUrl("/auth/csrf"), {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+        signal,
+      });
+      xsrfToken = getCookie("XSRF-TOKEN");
+      if (!csrfResponse.ok && !(csrfResponse.status === 404 && xsrfToken)) {
+        throw new ApiError(csrfResponse.status, {
+          status: csrfResponse.status,
+          title: "Não foi possível iniciar uma solicitação segura.",
+        });
+      }
+    }
+
+    if (!xsrfToken) {
+      throw new ApiError(403, {
+        status: 403,
+        title: "Não foi possível iniciar uma solicitação segura.",
+      });
+    }
+    requestHeaders["X-XSRF-TOKEN"] = xsrfToken;
+  }
+
   const response = await fetch(url, {
     method,
     headers: requestHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
     signal,
     cache: "no-store",
+    credentials: "include", // <-- essencial para enviar/receber cookies
   });
 
   if (!response.ok) {

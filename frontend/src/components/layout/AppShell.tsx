@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Moon, Sun as SunIcon, Zap } from "lucide-react";
 import { BottomNav, NAV_ITEMS } from "./BottomNav";
+import { RequireAuth } from "@/components/auth/RequireAuth";
+import { UserMenu } from "@/components/auth/UserMenu";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -28,6 +30,10 @@ export function AppShell({ children }: AppShellProps) {
     setDark(next);
     document.documentElement.classList.toggle("dark", next);
     window.localStorage.setItem("cursocron-theme", next ? "dark" : "light");
+  }
+
+  if (pathname === "/login") {
+    return <>{children}</>;
   }
 
   return (
@@ -107,6 +113,7 @@ export function AppShell({ children }: AppShellProps) {
             MVP · Ciclo Determinístico
           </span>
         </div>
+        <UserMenu className="mt-4" />
       </aside>
 
       {/* Mobile Compact Header */}
@@ -123,25 +130,28 @@ export function AppShell({ children }: AppShellProps) {
           </span>
         </Link>
 
-        <button
-          type="button"
-          onClick={toggleTheme}
-          aria-pressed={dark}
-          aria-label="Alternar tema claro e escuro"
-          className="w-9 h-9 rounded-full flex items-center justify-center text-muted hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-100"
-        >
-          {dark ? (
-            <SunIcon className="w-4 h-4" aria-hidden="true" />
-          ) : (
-            <Moon className="w-4 h-4" aria-hidden="true" />
-          )}
-        </button>
+        <div className="flex items-center gap-1">
+          <UserMenu compact />
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-pressed={dark}
+            aria-label="Alternar tema claro e escuro"
+            className="w-9 h-9 rounded-full flex items-center justify-center text-muted hover:text-on-surface hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-100"
+          >
+            {dark ? (
+              <SunIcon className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Moon className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
+        </div>
       </header>
 
       {/* Main Content Area */}
       <main id="main-content" className="flex-1 min-w-0 pb-24 lg:pb-8">
         <div className="max-w-[1200px] mx-auto px-4 lg:px-8 py-6 lg:py-8">
-          {children}
+          <RequireAuth>{children}</RequireAuth>
         </div>
       </main>
 
