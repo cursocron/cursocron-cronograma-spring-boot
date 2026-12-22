@@ -65,12 +65,7 @@ export const punctualCheckInFormSchema = completeSessionFormSchema;
 export type PunctualCheckInFormValues = CompleteSessionFormValues;
 
 export const rescheduleStrategySchema = z.enum(
-  [
-    "PUSH_QUEUE",
-    "REABSORB_CIRCULAR",
-    "KEEP_AS_IS",
-    "MOVE_NEXT_DAY_CUSTOM_TIME",
-  ],
+  ["PUSH_QUEUE", "KEEP_AS_IS", "MOVE_NEXT_DAY_CUSTOM_TIME"],
   {
     errorMap: () => ({
       message: "Selecione uma estratégia de reagendamento válida.",
