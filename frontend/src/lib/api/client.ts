@@ -3,6 +3,16 @@ import type { ProblemDetail } from "./types";
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "/api/v1";
 
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS", "TRACE"]);
+
+function getCookie(name: string): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.split("=")[1]) : null;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -65,12 +75,32 @@ export async function apiRequest<T>(
     requestHeaders["Content-Type"] = "application/json";
   }
 
+  // Se for método mutável, garante que o token CSRF esteja no header
+  if (!SAFE_METHODS.has(method.toUpperCase())) {
+    let xsrfToken = getCookie("XSRF-TOKEN");
+
+    // Se o cookie ainda não existe, busca via endpoint dedicado
+    if (!xsrfToken) {
+      await fetch(buildUrl("/api/v1/auth/csrf"), {
+        method: "GET",
+        credentials: "include",
+        cache: "no-store",
+      });
+      xsrfToken = getCookie("XSRF-TOKEN");
+    }
+
+    if (xsrfToken) {
+      requestHeaders["X-XSRF-TOKEN"] = xsrfToken;
+    }
+  }
+
   const response = await fetch(url, {
     method,
     headers: requestHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
     signal,
     cache: "no-store",
+    credentials: "include", // <-- essencial para enviar/receber cookies
   });
 
   if (!response.ok) {
