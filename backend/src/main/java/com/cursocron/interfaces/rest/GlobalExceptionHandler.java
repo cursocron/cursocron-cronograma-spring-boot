@@ -1,6 +1,7 @@
 package com.cursocron.interfaces.rest;
 
 import com.cursocron.application.exception.EmailAlreadyRegisteredException;
+import com.cursocron.application.exception.InvalidCredentialsException;
 import com.cursocron.domain.exception.DomainValidationException;
 import com.cursocron.domain.exception.HistoricalDataProtectedException;
 import com.cursocron.domain.exception.ResourceNotFoundException;
@@ -22,6 +23,18 @@ import java.util.List;
 public class GlobalExceptionHandler {
 
         public record FieldErrorItem(String field, String message) {
+        }
+
+        @ExceptionHandler(InvalidCredentialsException.class)
+        public ResponseEntity<ProblemDetail> handleInvalidCredentials(InvalidCredentialsException ex) {
+                ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ex.getMessage());
+                problem.setType(URI.create("https://cursocron.local/problems/invalid-credentials"));
+                problem.setTitle("Não autenticado");
+                problem.setProperty("code", "INVALID_CREDENTIALS");
+
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                                .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                                .body(problem);
         }
 
         @ExceptionHandler(DomainValidationException.class)

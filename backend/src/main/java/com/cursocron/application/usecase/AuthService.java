@@ -3,6 +3,7 @@ package com.cursocron.application.usecase;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -100,12 +101,22 @@ public class AuthService {
 
         AppUserEntity user = userRepository.findByEmail(normalizedEmail).orElseThrow(InvalidCredentialsException::new);
 
-        List<String> roles = authResult.getAuthorities().stream()
+        return toLoginUserResponse(user, authResult.getAuthorities());
+    }
+
+    @Transactional(readOnly = true)
+    public LoginUserResponse currentUser(String email, Collection<? extends GrantedAuthority> authorities) {
+        AppUserEntity user = userRepository.findByEmail(email).orElseThrow(InvalidCredentialsException::new);
+        return toLoginUserResponse(user, authorities);
+    }
+
+    private LoginUserResponse toLoginUserResponse(
+            AppUserEntity user,
+            Collection<? extends GrantedAuthority> authorities) {
+        List<String> roles = authorities.stream()
                 .map(GrantedAuthority::getAuthority)
                 .distinct()
                 .toList();
-
         return new LoginUserResponse(user.getId(), user.getName(), user.getEmail(), roles);
-
     }
 }
