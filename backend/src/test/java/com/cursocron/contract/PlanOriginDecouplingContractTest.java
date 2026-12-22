@@ -16,6 +16,9 @@ import com.cursocron.application.usecase.PlanKpiQueryService;
 import com.cursocron.application.usecase.SessionExecutionService;
 import com.cursocron.application.usecase.SessionExecutionService.CheckInResultView;
 import com.cursocron.application.usecase.SessionExecutionService.CompleteSessionCommand;
+import com.cursocron.application.usecase.SessionExecutionService.MissSessionCommand;
+import com.cursocron.application.usecase.SessionExecutionService.MissSessionResultView;
+import com.cursocron.application.usecase.SessionExecutionService.ReopenSessionResultView;
 import com.cursocron.application.usecase.StudyPlanManagementService;
 import com.cursocron.application.usecase.TodayDashboardService;
 import com.cursocron.application.usecase.TodayDashboardService.TodayDashboardView;
@@ -33,6 +36,7 @@ import com.cursocron.domain.model.KpiScope;
 import com.cursocron.domain.model.ParetoBlock;
 import com.cursocron.domain.model.PlanOrigin;
 import com.cursocron.domain.model.PlanStatus;
+import com.cursocron.domain.model.RescheduleStrategy;
 import com.cursocron.domain.model.ScheduleStatus;
 import com.cursocron.domain.model.ScheduledSession;
 import com.cursocron.domain.model.SessionStatus;
@@ -86,14 +90,19 @@ class PlanOriginDecouplingContractTest {
         planRepository = new InMemoryPlanRepository();
         topicRepository = new InMemoryTopicRepository();
         scheduleRepository = new InMemoryScheduleRepository();
-        sessionRepository = new InMemorySessionRepository();
+        sessionRepository = new InMemorySessionRepository(planRepository);
         executionLogRepository = new InMemoryExecutionLogRepository();
 
         Clock fixedClock = Clock.fixed(Instant.parse("2026-12-15T12:00:00Z"), ZoneOffset.UTC);
         CyclicScheduleEngine scheduleEngine = new DefaultCyclicScheduleEngine(fixedClock);
         ParetoKpiCalculator kpiCalculator = new DefaultParetoKpiCalculator();
 
-        ingestionService = new DefaultPlanIngestionService(planRepository, topicRepository, fixedClock);
+        ingestionService = new DefaultPlanIngestionService(
+                planRepository,
+                topicRepository,
+                () -> UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                fixedClock
+        );
         PlanKpiQueryService planKpiQueryService = new PlanKpiQueryService(
                 planRepository,
                 topicRepository,
@@ -252,7 +261,9 @@ class PlanOriginDecouplingContractTest {
         // 2. Project cyclic schedule starting Monday 2026-12-14 .. 2026-12-28 (clock fixed on Tuesday 2026-12-15)
         DaySlotInput slotTopic1 = new DaySlotInput(LocalTime.of(19, 0), LocalTime.of(20, 30), false, topic1Id);
         DaySlotInput slotTopic2 = new DaySlotInput(LocalTime.of(19, 0), LocalTime.of(20, 30), false, topic2Id);
-        ScheduleDetailView createdSchedule = scheduleManagementService.createSchedule(new CreateScheduleCommand(
+        ScheduleDetailView createdSchedule = scheduleManagementService.createSchedule(
+                UUID.fromString("00000000-0000-0000-0000-000000000001"),
+                new CreateScheduleCommand(
                 aiPlan.id(),
                 "Turno Noturno — Núcleo 80/20",
                 LocalDate.of(2026, 12, 14),
@@ -272,6 +283,7 @@ class PlanOriginDecouplingContractTest {
         // 3. Query TodayDashboardService on Tuesday 2026-12-15
         LocalDate referenceDate = LocalDate.of(2026, 12, 15);
         TodayDashboardView initialDashboard = todayDashboardService.getTodayDashboard(
+                UUID.fromString("00000000-0000-0000-0000-000000000001"),
                 aiPlan.id(),
                 scheduleId,
                 KpiScope.PRINCIPAL,
@@ -295,6 +307,7 @@ class PlanOriginDecouplingContractTest {
 
         // 4. Execute daily check-in (CONCLUIDO) via SessionExecutionService
         CheckInResultView checkInResult = sessionExecutionService.completeSession(
+                UUID.fromString("00000000-0000-0000-0000-000000000001"),
                 todaySession.session().id(),
                 new CompleteSessionCommand(
                         todaySession.session().plannedStartAt(),
@@ -339,6 +352,7 @@ class PlanOriginDecouplingContractTest {
 
         // 6. Query TodayDashboardService again and verify updated KPIs and session state
         TodayDashboardView updatedDashboard = todayDashboardService.getTodayDashboard(
+                UUID.fromString("00000000-0000-0000-0000-000000000001"),
                 aiPlan.id(),
                 scheduleId,
                 KpiScope.PRINCIPAL,
@@ -353,6 +367,7 @@ class PlanOriginDecouplingContractTest {
         // 7. Complete overdue session marking topic1 as DOMINADO -> future PENDENTE sessions drop topic1
         ScheduledSessionView overdueSession = updatedDashboard.overdueSessions().getFirst();
         CheckInResultView dominatedCheckIn = sessionExecutionService.completeSession(
+                UUID.fromString("00000000-0000-0000-0000-000000000001"),
                 overdueSession.session().id(),
                 new CompleteSessionCommand(
                         overdueSession.session().plannedStartAt(),
@@ -374,6 +389,76 @@ class PlanOriginDecouplingContractTest {
         assertThat(remainingPending)
                 .extracting(ScheduledSession::topicId)
                 .containsOnly(topic2Id);
+    }
+
+    @Test
+    void shouldRemoveOnlyTheCustomRescheduledCopyWhenReopeningMissedSession() {
+        UUID ownerUserId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        LocalDate today = LocalDate.of(2026, 12, 15);
+        LocalDate tomorrow = today.plusDays(1);
+        StudyPlan plan = ingestionService.ingest(new StudyPlanDraft(
+                "Plano de teste",
+                "FCC",
+                PlanOrigin.MANUAL,
+                List.of(new StudyTopicDraft(
+                        ParetoBlock.PRINCIPAL,
+                        "Português",
+                        "Crase",
+                        TopicPriority.ALTA,
+                        0,
+                        "Revisar crase",
+                        60
+                ))
+        ));
+        UUID topicId = plan.topics().getFirst().id();
+        DaySlotInput slot = new DaySlotInput(LocalTime.of(9, 0), LocalTime.of(10, 0), false, topicId);
+        ScheduleDetailView schedule = scheduleManagementService.createSchedule(
+                ownerUserId,
+                new CreateScheduleCommand(
+                        plan.id(),
+                        "Cronograma de teste",
+                        today,
+                        tomorrow,
+                        "America/Sao_Paulo",
+                        List.of(
+                                new WeekDaySlotsInput(DayOfWeek.TUESDAY, List.of(slot)),
+                                new WeekDaySlotsInput(DayOfWeek.WEDNESDAY, List.of(slot))
+                        ),
+                        List.of()
+                )
+        );
+        UUID scheduleId = schedule.schedule().id();
+        List<ScheduledSession> projectedSessions = sessionRepository.findByScheduleId(scheduleId);
+        ScheduledSession original = projectedSessions.stream()
+                .filter(session -> session.scheduledDate().equals(today))
+                .findFirst()
+                .orElseThrow();
+        ScheduledSession regularTomorrowSession = projectedSessions.stream()
+                .filter(session -> session.scheduledDate().equals(tomorrow))
+                .findFirst()
+                .orElseThrow();
+        OffsetDateTime customStart = OffsetDateTime.of(tomorrow, LocalTime.of(19, 0), ZoneOffset.ofHours(-3));
+        OffsetDateTime customEnd = OffsetDateTime.of(tomorrow, LocalTime.of(20, 0), ZoneOffset.ofHours(-3));
+
+        MissSessionResultView missed = sessionExecutionService.missSession(
+                ownerUserId,
+                original.id(),
+                new MissSessionCommand(
+                        RescheduleStrategy.MOVE_NEXT_DAY_CUSTOM_TIME,
+                        today,
+                        customStart,
+                        customEnd
+                )
+        );
+        UUID movedCopyId = missed.executionLog().id();
+        assertThat(sessionRepository.findById(movedCopyId)).isPresent();
+
+        ReopenSessionResultView reopened = sessionExecutionService.reopenSession(ownerUserId, original.id(), today);
+
+        assertThat(reopened.session().session().status()).isEqualTo(SessionStatus.PENDENTE);
+        assertThat(sessionRepository.findById(movedCopyId)).isEmpty();
+        assertThat(sessionRepository.findById(regularTomorrowSession.id())).isPresent();
+        assertThat(executionLogRepository.existsByScheduledSessionId(original.id())).isFalse();
     }
 
     @Test
@@ -433,6 +518,29 @@ class PlanOriginDecouplingContractTest {
         }
 
         @Override
+        public Optional<StudyPlan> findByIdAndOwnerUserId(UUID planId, UUID ownerUserId) {
+            return Optional.ofNullable(store.get(planId))
+                    .filter(p -> p.ownerUserId().equals(ownerUserId));
+        }
+
+        @Override
+        public List<StudyPlan> findByOwnerUserIdOrderByCreatedAtDesc(UUID ownerUserId) {
+            return store.values().stream().filter(p -> p.ownerUserId().equals(ownerUserId)).toList();
+        }
+
+        @Override
+        public List<StudyPlan> findByOwnerUserIdAndStatusOrderByCreatedAtDesc(UUID ownerUserId, PlanStatus status) {
+            return store.values().stream()
+                    .filter(p -> p.ownerUserId().equals(ownerUserId) && p.status() == status)
+                    .toList();
+        }
+
+        @Override
+        public boolean existsByIdAndOwnerUserId(UUID planId, UUID ownerUserId) {
+            return findByIdAndOwnerUserId(planId, ownerUserId).isPresent();
+        }
+
+        @Override
         public List<StudyPlan> findAllOrderByCreatedAtDesc() {
             return store.values().stream()
                     .sorted(Comparator.comparing(StudyPlan::createdAt).reversed())
@@ -485,6 +593,16 @@ class PlanOriginDecouplingContractTest {
         @Override
         public Optional<StudyTopic> findById(UUID topicId) {
             return Optional.ofNullable(store.get(topicId));
+        }
+
+        @Override
+        public Optional<StudyTopic> findByIdAndOwnerUserId(UUID topicId, UUID ownerUserId) {
+            return findById(topicId);
+        }
+
+        @Override
+        public List<StudyTopic> findByPlanIdAndOwnerUserId(UUID planId, UUID ownerUserId) {
+            return findByPlanId(planId);
         }
 
         @Override
@@ -547,6 +665,21 @@ class PlanOriginDecouplingContractTest {
         }
 
         @Override
+        public Optional<CyclicSchedule> findByIdAndOwnerUserId(UUID scheduleId, UUID ownerUserId) {
+            return findById(scheduleId);
+        }
+
+        @Override
+        public List<CyclicSchedule> findAllByOwnerUserId(UUID ownerUserId, UUID planId, ScheduleStatus status) {
+            return findAll(planId, status);
+        }
+
+        @Override
+        public List<CyclicSchedule> findAllActiveByOwnerUserId(UUID ownerUserId) {
+            return findAllActive();
+        }
+
+        @Override
         public List<CyclicSchedule> findAll(UUID planId, ScheduleStatus status) {
             return store.values().stream()
                     .filter(s -> planId == null || s.planId().equals(planId))
@@ -578,6 +711,11 @@ class PlanOriginDecouplingContractTest {
 
     private static final class InMemorySessionRepository implements ScheduledSessionRepositoryPort {
         private final Map<UUID, ScheduledSession> store = new HashMap<>();
+        private final InMemoryPlanRepository planRepository;
+
+        private InMemorySessionRepository(InMemoryPlanRepository planRepository) {
+            this.planRepository = planRepository;
+        }
 
         @Override
         public ScheduledSession save(ScheduledSession session) {
@@ -598,6 +736,21 @@ class PlanOriginDecouplingContractTest {
         @Override
         public Optional<ScheduledSession> findById(UUID sessionId) {
             return Optional.ofNullable(store.get(sessionId));
+        }
+
+        @Override
+        public Optional<ScheduledSession> findByIdAndOwnerUserId(UUID sessionId, UUID ownerUserId) {
+            return findById(sessionId)
+                    .filter(session -> planRepository.findByIdAndOwnerUserId(session.planId(), ownerUserId).isPresent());
+        }
+
+        @Override
+        public List<ScheduledSession> findByDateRangeAndOwnerUserId(
+                UUID ownerUserId, LocalDate from, LocalDate to, UUID planId, UUID scheduleId
+        ) {
+            return findByDateRange(from, to, planId, scheduleId).stream()
+                    .filter(session -> planRepository.findByIdAndOwnerUserId(session.planId(), ownerUserId).isPresent())
+                    .toList();
         }
 
         @Override
@@ -623,9 +776,14 @@ class PlanOriginDecouplingContractTest {
         }
 
         @Override
-        public List<ScheduledSession> findOverlappingWindow(OffsetDateTime windowStart, OffsetDateTime windowEnd) {
+        public List<ScheduledSession> findOverlappingWindow(
+                UUID ownerUserId,
+                OffsetDateTime windowStart,
+                OffsetDateTime windowEnd
+        ) {
             return store.values().stream()
                     .filter(s -> s.plannedStartAt().isBefore(windowEnd) && s.plannedEndAt().isAfter(windowStart))
+                    .filter(s -> planRepository.findByIdAndOwnerUserId(s.planId(), ownerUserId).isPresent())
                     .toList();
         }
 
@@ -707,6 +865,10 @@ class PlanOriginDecouplingContractTest {
     }
 
     private static final class InMemoryExecutionLogRepository implements StudyExecutionLogRepositoryPort {
+        @Override
+        public List<StudyExecutionLog> findRecentByTopicIdAndOwnerUserId(UUID topicId, UUID ownerUserId, int limit) {
+            return findRecentByTopicId(topicId, limit);
+        }
         private final List<StudyExecutionLog> logs = new ArrayList<>();
 
         @Override
@@ -793,6 +955,13 @@ class PlanOriginDecouplingContractTest {
         @Override
         public boolean existsByScheduledSessionId(UUID scheduledSessionId) {
             return logs.stream().anyMatch(l -> scheduledSessionId.equals(l.scheduledSessionId()));
+        }
+
+        @Override
+        public Optional<StudyExecutionLog> findByScheduledSessionId(UUID scheduledSessionId) {
+            return logs.stream()
+                    .filter(log -> scheduledSessionId.equals(log.scheduledSessionId()))
+                    .findFirst();
         }
 
         @Override

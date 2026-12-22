@@ -5,6 +5,7 @@ import com.cursocron.domain.model.StudyExecutionLog;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -45,6 +46,8 @@ public interface StudyExecutionLogRepositoryPort {
 
     List<StudyExecutionLog> findRecentByTopicId(UUID topicId, int limit);
 
+    List<StudyExecutionLog> findRecentByTopicIdAndOwnerUserId(UUID topicId, UUID ownerUserId, int limit);
+
     Map<UUID, List<StudyExecutionLog>> findRecentByTopicIds(Set<UUID> topicIds, int limitPerTopic);
 
     boolean existsByPlanId(UUID planId);
@@ -54,6 +57,8 @@ public interface StudyExecutionLogRepositoryPort {
     boolean existsByScheduleId(UUID scheduleId);
 
     boolean existsByScheduledSessionId(UUID scheduledSessionId);
+
+    Optional<StudyExecutionLog> findByScheduledSessionId(UUID scheduledSessionId);
 
     void deleteByScheduledSessionId(UUID scheduledSessionId);
 

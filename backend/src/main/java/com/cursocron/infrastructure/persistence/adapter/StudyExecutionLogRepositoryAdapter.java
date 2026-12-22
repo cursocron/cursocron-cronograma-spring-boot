@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -63,6 +64,26 @@ public class StudyExecutionLogRepositoryAdapter implements StudyExecutionLogRepo
             );
         }
         return result;
+    }
+
+    @Override
+    public List<StudyExecutionLog> findRecentByTopicIdAndOwnerUserId(UUID topicId, UUID ownerUserId, int limit) {
+        return entityManager.createQuery(
+                        """
+                        SELECT l FROM StudyExecutionLogJpaEntity l
+                        JOIN StudyPlanJpaEntity p ON p.id = l.planId
+                        WHERE l.topicId = :topicId AND p.ownerUserId = :ownerUserId
+                        ORDER BY l.executedAt DESC
+                        """,
+                        StudyExecutionLogJpaEntity.class
+                )
+                .setParameter("topicId", topicId)
+                .setParameter("ownerUserId", ownerUserId)
+                .setMaxResults(limit)
+                .getResultList()
+                .stream()
+                .map(mapper::toDomain)
+                .toList();
     }
 
     @Override
@@ -124,6 +145,11 @@ public class StudyExecutionLogRepositoryAdapter implements StudyExecutionLogRepo
     @Override
     public boolean existsByScheduledSessionId(UUID scheduledSessionId) {
         return jpaRepository.existsByScheduledSessionId(scheduledSessionId);
+    }
+
+    @Override
+    public Optional<StudyExecutionLog> findByScheduledSessionId(UUID scheduledSessionId) {
+        return jpaRepository.findByScheduledSessionId(scheduledSessionId).map(mapper::toDomain);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.cursocron.interfaces.rest;
 
+import com.cursocron.application.port.CurrentUserIdProvider;
 import com.cursocron.application.usecase.CyclicScheduleManagementService;
 import com.cursocron.application.usecase.CyclicScheduleManagementService.CreateScheduleCommand;
 import com.cursocron.application.usecase.CyclicScheduleManagementService.UpdateScheduleCommand;
@@ -33,9 +34,14 @@ import java.util.UUID;
 public class ScheduleController {
 
     private final CyclicScheduleManagementService scheduleService;
+    private final CurrentUserIdProvider currentUserIdProvider;
 
-    public ScheduleController(CyclicScheduleManagementService scheduleService) {
+    public ScheduleController(
+            CyclicScheduleManagementService scheduleService,
+            CurrentUserIdProvider currentUserIdProvider
+    ) {
         this.scheduleService = scheduleService;
+        this.currentUserIdProvider = currentUserIdProvider;
     }
 
     @GetMapping
@@ -43,7 +49,7 @@ public class ScheduleController {
             @RequestParam(name = "planId", required = false) UUID planId,
             @RequestParam(name = "status", required = false) ScheduleStatus status
     ) {
-        return scheduleService.listSchedules(planId, status).stream()
+        return scheduleService.listSchedules(currentUserIdProvider.getCurrentUserId(), planId, status).stream()
                 .map(CyclicScheduleResponse::from)
                 .toList();
     }
@@ -62,12 +68,16 @@ public class ScheduleController {
                         ? List.of()
                         : req.calendarExceptions().stream().map(CalendarExceptionDto::toInput).toList()
         );
-        return CyclicScheduleDetailResponse.from(scheduleService.createSchedule(cmd));
+        return CyclicScheduleDetailResponse.from(
+                scheduleService.createSchedule(currentUserIdProvider.getCurrentUserId(), cmd)
+        );
     }
 
     @GetMapping("/{scheduleId}")
     public CyclicScheduleDetailResponse getSchedule(@PathVariable UUID scheduleId) {
-        return CyclicScheduleDetailResponse.from(scheduleService.getScheduleDetail(scheduleId));
+        return CyclicScheduleDetailResponse.from(
+                scheduleService.getScheduleDetail(currentUserIdProvider.getCurrentUserId(), scheduleId)
+        );
     }
 
     @PutMapping("/{scheduleId}")
@@ -86,7 +96,9 @@ public class ScheduleController {
                         : req.calendarExceptions().stream().map(CalendarExceptionDto::toInput).toList(),
                 req.referenceDate()
         );
-        return CyclicScheduleDetailResponse.from(scheduleService.updateSchedule(scheduleId, cmd));
+        return CyclicScheduleDetailResponse.from(
+                scheduleService.updateSchedule(currentUserIdProvider.getCurrentUserId(), scheduleId, cmd)
+        );
     }
 
     @PatchMapping("/{scheduleId}/status")
@@ -95,13 +107,18 @@ public class ScheduleController {
             @Valid @RequestBody UpdateScheduleStatusRequest req
     ) {
         return CyclicScheduleResponse.from(
-                scheduleService.updateScheduleStatus(scheduleId, req.status(), req.referenceDate())
+                scheduleService.updateScheduleStatus(
+                        currentUserIdProvider.getCurrentUserId(),
+                        scheduleId,
+                        req.status(),
+                        req.referenceDate()
+                )
         );
     }
 
     @DeleteMapping("/{scheduleId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteSchedule(@PathVariable UUID scheduleId) {
-        scheduleService.deleteSchedule(scheduleId);
+        scheduleService.deleteSchedule(currentUserIdProvider.getCurrentUserId(), scheduleId);
     }
 }

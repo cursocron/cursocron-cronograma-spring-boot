@@ -54,10 +54,28 @@ public class ScheduledSessionRepositoryAdapter implements ScheduledSessionReposi
     }
 
     @Override
+    public Optional<ScheduledSession> findByIdAndOwnerUserId(UUID sessionId, UUID ownerUserId) {
+        return jpaRepository.findByIdAndOwnerUserId(sessionId, ownerUserId).map(mapper::toDomain);
+    }
+
+    @Override
     public List<ScheduledSession> findByScheduleId(UUID scheduleId) {
         return jpaRepository
                 .findByScheduleIdOrderByScheduledDateAscSlotIndexAscPlannedStartAtAsc(scheduleId)
                 .stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<ScheduledSession> findByDateRangeAndOwnerUserId(
+            UUID ownerUserId,
+            LocalDate from,
+            LocalDate to,
+            UUID planId,
+            UUID scheduleId
+    ) {
+        return jpaRepository.findByDateRangeAndOwnerUserId(ownerUserId, from, to, planId, scheduleId).stream()
                 .map(mapper::toDomain)
                 .toList();
     }
@@ -94,10 +112,11 @@ public class ScheduledSessionRepositoryAdapter implements ScheduledSessionReposi
 
     @Override
     public List<ScheduledSession> findOverlappingWindow(
+            UUID ownerUserId,
             OffsetDateTime windowStart,
             OffsetDateTime windowEnd
     ) {
-        return jpaRepository.findOverlappingWindow(windowStart, windowEnd).stream()
+        return jpaRepository.findOverlappingWindow(ownerUserId, windowStart, windowEnd).stream()
                 .map(mapper::toDomain)
                 .toList();
     }

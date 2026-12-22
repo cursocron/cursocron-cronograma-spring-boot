@@ -42,8 +42,20 @@ public class StudyPlanRepositoryAdapter implements StudyPlanRepositoryPort {
     }
 
     @Override
+    public Optional<StudyPlan> findByIdAndOwnerUserId(UUID planId, UUID ownerUserId) {
+        return jpaRepository.findByIdAndOwnerUserId(planId, ownerUserId).map(mapper::toDomain);
+    }
+
+    @Override
     public List<StudyPlan> findAllOrderByCreatedAtDesc() {
         return jpaRepository.findAllByOrderByCreatedAtDesc().stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<StudyPlan> findByOwnerUserIdOrderByCreatedAtDesc(UUID ownerUserId) {
+        return jpaRepository.findByOwnerUserIdOrderByCreatedAtDesc(ownerUserId).stream()
                 .map(mapper::toDomain)
                 .toList();
     }
@@ -56,8 +68,20 @@ public class StudyPlanRepositoryAdapter implements StudyPlanRepositoryPort {
     }
 
     @Override
+    public List<StudyPlan> findByOwnerUserIdAndStatusOrderByCreatedAtDesc(UUID ownerUserId, PlanStatus status) {
+        return jpaRepository.findByOwnerUserIdAndStatusOrderByCreatedAtDesc(ownerUserId, status).stream()
+                .map(mapper::toDomain)
+                .toList();
+    }
+
+    @Override
     public boolean existsById(UUID planId) {
         return jpaRepository.existsById(planId);
+    }
+
+    @Override
+    public boolean existsByIdAndOwnerUserId(UUID planId, UUID ownerUserId) {
+        return jpaRepository.existsByIdAndOwnerUserId(planId, ownerUserId);
     }
 
     @Override

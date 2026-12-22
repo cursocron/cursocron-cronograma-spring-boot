@@ -21,6 +21,8 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: false
+    placeholders:
+      legacy-owner-user-id: ${LEGACY_PLAN_OWNER_USER_ID:}
   jackson:
     datatype:
       datetime:

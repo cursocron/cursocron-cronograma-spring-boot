@@ -17,6 +17,8 @@ public interface ScheduledSessionRepositoryPort {
 
     Optional<ScheduledSession> findById(UUID sessionId);
 
+    Optional<ScheduledSession> findByIdAndOwnerUserId(UUID sessionId, UUID ownerUserId);
+
     List<ScheduledSession> findByScheduleId(UUID scheduleId);
 
     List<ScheduledSession> findByDateRange(
@@ -26,7 +28,16 @@ public interface ScheduledSessionRepositoryPort {
             UUID scheduleId
     );
 
+    List<ScheduledSession> findByDateRangeAndOwnerUserId(
+            UUID ownerUserId,
+            LocalDate from,
+            LocalDate to,
+            UUID planId,
+            UUID scheduleId
+    );
+
     List<ScheduledSession> findOverlappingWindow(
+            UUID ownerUserId,
             OffsetDateTime windowStart,
             OffsetDateTime windowEnd
     );

@@ -16,6 +16,18 @@ import java.util.UUID;
 
 public interface ScheduledSessionSpringDataRepository extends JpaRepository<ScheduledSessionJpaEntity, UUID> {
 
+    @Query("SELECT s FROM ScheduledSessionJpaEntity s JOIN StudyPlanJpaEntity p ON p.id = s.planId WHERE s.id = :sessionId AND p.ownerUserId = :ownerUserId")
+    Optional<ScheduledSessionJpaEntity> findByIdAndOwnerUserId(@Param("sessionId") UUID sessionId, @Param("ownerUserId") UUID ownerUserId);
+
+    @Query("SELECT s FROM ScheduledSessionJpaEntity s JOIN StudyPlanJpaEntity p ON p.id = s.planId WHERE p.ownerUserId = :ownerUserId AND s.scheduledDate BETWEEN :from AND :to AND (:planId IS NULL OR s.planId = :planId) AND (:scheduleId IS NULL OR s.scheduleId = :scheduleId) ORDER BY s.plannedStartAt ASC, s.slotIndex ASC, s.id ASC")
+    List<ScheduledSessionJpaEntity> findByDateRangeAndOwnerUserId(
+            @Param("ownerUserId") UUID ownerUserId,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to,
+            @Param("planId") UUID planId,
+            @Param("scheduleId") UUID scheduleId
+    );
+
     List<ScheduledSessionJpaEntity> findByScheduleIdOrderByScheduledDateAscSlotIndexAscPlannedStartAtAsc(UUID scheduleId);
 
     List<ScheduledSessionJpaEntity> findByScheduledDateBetweenOrderByPlannedStartAtAscSlotIndexAscIdAsc(
@@ -44,11 +56,14 @@ public interface ScheduledSessionSpringDataRepository extends JpaRepository<Sche
 
     @Query("""
             SELECT s FROM ScheduledSessionJpaEntity s
-            WHERE s.plannedStartAt < :windowEnd
+            JOIN StudyPlanJpaEntity p ON p.id = s.planId
+            WHERE p.ownerUserId = :ownerUserId
+              AND s.plannedStartAt < :windowEnd
               AND s.plannedEndAt > :windowStart
             ORDER BY s.plannedStartAt ASC, s.slotIndex ASC, s.id ASC
             """)
     List<ScheduledSessionJpaEntity> findOverlappingWindow(
+            @Param("ownerUserId") UUID ownerUserId,
             @Param("windowStart") OffsetDateTime windowStart,
             @Param("windowEnd") OffsetDateTime windowEnd
     );

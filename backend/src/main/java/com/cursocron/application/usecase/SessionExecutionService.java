@@ -116,12 +116,12 @@ public class SessionExecutionService {
     }
 
     @Transactional
-    public CheckInResultView completeSession(UUID sessionId, CompleteSessionCommand cmd) {
+    public CheckInResultView completeSession(UUID ownerUserId, UUID sessionId, CompleteSessionCommand cmd) {
         if (cmd == null) {
             throw new DomainValidationException("request", "Dados do check-in são obrigatórios.");
         }
 
-        ScheduledSession existingSession = sessionRepository.findById(sessionId)
+        ScheduledSession existingSession = sessionRepository.findByIdAndOwnerUserId(sessionId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sessão agendada não encontrada: " + sessionId));
 
         if (existingSession.isTerminal() || executionLogRepository.existsByScheduledSessionId(sessionId)) {
@@ -201,15 +201,15 @@ public class SessionExecutionService {
         );
 
         ParetoKpiSnapshot principalKpis =
-                planKpiQueryService.calculatePlanKpis(completedSession.planId(), KpiScope.PRINCIPAL);
+                planKpiQueryService.calculatePlanKpis(ownerUserId, completedSession.planId(), KpiScope.PRINCIPAL);
         ParetoKpiSnapshot consolidatedKpis =
-                planKpiQueryService.calculatePlanKpis(completedSession.planId(), KpiScope.CONSOLIDADO);
+                planKpiQueryService.calculatePlanKpis(ownerUserId, completedSession.planId(), KpiScope.CONSOLIDADO);
 
         return new CheckInResultView(savedLog, updatedTopicView, principalKpis, consolidatedKpis);
     }
 
     @Transactional
-    public MissSessionResultView missSession(UUID sessionId, MissSessionCommand cmd) {
+    public MissSessionResultView missSession(UUID ownerUserId, UUID sessionId, MissSessionCommand cmd) {
         if (cmd == null || cmd.strategy() == null) {
             throw new DomainValidationException(
                     "strategy",
@@ -217,7 +217,7 @@ public class SessionExecutionService {
             );
         }
 
-        ScheduledSession existingSession = sessionRepository.findById(sessionId)
+        ScheduledSession existingSession = sessionRepository.findByIdAndOwnerUserId(sessionId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sessão agendada não encontrada: " + sessionId));
 
         if (existingSession.isTerminal() || executionLogRepository.existsByScheduledSessionId(sessionId)) {
@@ -290,7 +290,7 @@ public class SessionExecutionService {
                 .toList();
 
         List<ScheduledSessionView> enrichedPending =
-                scheduleManagementService.enrichSessionsWithConflicts(remainingPending);
+                scheduleManagementService.enrichSessionsWithConflicts(ownerUserId, remainingPending);
 
         return new MissSessionResultView(
                 savedLog,
@@ -303,6 +303,7 @@ public class SessionExecutionService {
     }
 
     public ScheduledSessionView updateSessionTime(
+            UUID ownerUserId,
             UUID sessionId,
             OffsetDateTime plannedStartAt,
             OffsetDateTime plannedEndAt
@@ -320,7 +321,7 @@ public class SessionExecutionService {
             );
         }
 
-        ScheduledSession existing = sessionRepository.findById(sessionId)
+        ScheduledSession existing = sessionRepository.findByIdAndOwnerUserId(sessionId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sessão agendada não encontrada: " + sessionId));
 
         if (existing.status() != SessionStatus.PENDENTE) {
@@ -333,12 +334,12 @@ public class SessionExecutionService {
         ScheduledSession updated = existing.withPeriod(plannedStartAt.toLocalDate(), plannedStartAt, plannedEndAt, now);
         ScheduledSession saved = sessionRepository.save(updated);
 
-        return scheduleManagementService.enrichSessionsWithConflicts(List.of(saved)).get(0);
+        return scheduleManagementService.enrichSessionsWithConflicts(ownerUserId, List.of(saved)).get(0);
     }
 
     @Transactional
-    public ReopenSessionResultView reopenSession(UUID sessionId, LocalDate referenceDate) {
-        ScheduledSession existingSession = sessionRepository.findById(sessionId)
+    public ReopenSessionResultView reopenSession(UUID ownerUserId, UUID sessionId, LocalDate referenceDate) {
+        ScheduledSession existingSession = sessionRepository.findByIdAndOwnerUserId(sessionId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sessão agendada não encontrada: " + sessionId));
 
         if (!existingSession.isTerminal()) {
@@ -367,6 +368,10 @@ public class SessionExecutionService {
         ScheduledSession reopened = existingSession.reopen(now);
         ScheduledSession saved = sessionRepository.save(reopened);
 
+        if (existingSession.status() == SessionStatus.NAO_CONCLUIDO) {
+            removeCustomRescheduledSession(schedule.id(), sessionId);
+        }
+
         // Remove execution log linked to this session so topic metrics & KPIs are recalculated cleanly
         executionLogRepository.deleteByScheduledSessionId(sessionId);
 
@@ -388,18 +393,30 @@ public class SessionExecutionService {
         );
 
         ParetoKpiSnapshot principalKpis =
-                planKpiQueryService.calculatePlanKpis(saved.planId(), KpiScope.PRINCIPAL);
+                planKpiQueryService.calculatePlanKpis(ownerUserId, saved.planId(), KpiScope.PRINCIPAL);
         ParetoKpiSnapshot consolidatedKpis =
-                planKpiQueryService.calculatePlanKpis(saved.planId(), KpiScope.CONSOLIDADO);
+                planKpiQueryService.calculatePlanKpis(ownerUserId, saved.planId(), KpiScope.CONSOLIDADO);
 
         ScheduledSessionView sessionView =
-                scheduleManagementService.enrichSessionsWithConflicts(List.of(saved)).get(0);
+                scheduleManagementService.enrichSessionsWithConflicts(ownerUserId, List.of(saved)).get(0);
 
         return new ReopenSessionResultView(sessionView, updatedTopicView, principalKpis, consolidatedKpis);
     }
 
+    private void removeCustomRescheduledSession(UUID scheduleId, UUID originalSessionId) {
+        executionLogRepository.findByScheduledSessionId(originalSessionId)
+                .filter(log -> log.rescheduleStrategy() == RescheduleStrategy.MOVE_NEXT_DAY_CUSTOM_TIME)
+                .map(StudyExecutionLog::id)
+                .filter(copySessionId -> !copySessionId.equals(originalSessionId))
+                .ifPresent(copySessionId -> sessionRepository.deletePendingByScheduleIdAndIds(
+                        scheduleId,
+                        List.of(copySessionId)
+                ));
+    }
+
     @Transactional
     public ScheduledSessionView createSession(
+            UUID ownerUserId,
             UUID scheduleId,
             UUID topicId,
             OffsetDateTime plannedStartAt,
@@ -418,9 +435,9 @@ public class SessionExecutionService {
             );
         }
 
-        CyclicSchedule schedule = scheduleRepository.findById(scheduleId)
+        CyclicSchedule schedule = scheduleRepository.findByIdAndOwnerUserId(scheduleId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cronograma cíclico não encontrado: " + scheduleId));
-        StudyTopic topic = topicRepository.findById(topicId)
+        StudyTopic topic = topicRepository.findByIdAndOwnerUserId(topicId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tópico não encontrado: " + topicId));
 
         LocalDate scheduledDate = plannedStartAt.toLocalDate();
@@ -447,19 +464,19 @@ public class SessionExecutionService {
                 now
         );
         ScheduledSession saved = sessionRepository.save(newSession);
-        return scheduleManagementService.enrichSessionsWithConflicts(List.of(saved)).get(0);
+        return scheduleManagementService.enrichSessionsWithConflicts(ownerUserId, List.of(saved)).get(0);
     }
 
     @Transactional
-    public void deleteSession(UUID sessionId) {
-        sessionRepository.findById(sessionId)
+    public void deleteSession(UUID ownerUserId, UUID sessionId) {
+        sessionRepository.findByIdAndOwnerUserId(sessionId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Sessão agendada não encontrada: " + sessionId));
         executionLogRepository.deleteByScheduledSessionId(sessionId);
         sessionRepository.deleteById(sessionId);
     }
 
     @Transactional
-    public CheckInResultView recordPunctualStudy(UUID topicId, PunctualCheckInCommand cmd) {
+    public CheckInResultView recordPunctualStudy(UUID ownerUserId, UUID topicId, PunctualCheckInCommand cmd) {
         if (cmd == null) {
             throw new DomainValidationException("request", "Dados da consulta pontual são obrigatórios.");
         }
@@ -472,7 +489,7 @@ public class SessionExecutionService {
                 cmd.resultingTopicStatus()
         );
 
-        StudyTopic existingTopic = topicRepository.findById(topicId)
+        StudyTopic existingTopic = topicRepository.findByIdAndOwnerUserId(topicId, ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tópico não encontrado: " + topicId));
 
         OffsetDateTime now = OffsetDateTime.now(clock);
@@ -530,9 +547,9 @@ public class SessionExecutionService {
         );
 
         ParetoKpiSnapshot principalKpis =
-                planKpiQueryService.calculatePlanKpis(updatedTopic.planId(), KpiScope.PRINCIPAL);
+                planKpiQueryService.calculatePlanKpis(ownerUserId, updatedTopic.planId(), KpiScope.PRINCIPAL);
         ParetoKpiSnapshot consolidatedKpis =
-                planKpiQueryService.calculatePlanKpis(updatedTopic.planId(), KpiScope.CONSOLIDADO);
+                planKpiQueryService.calculatePlanKpis(ownerUserId, updatedTopic.planId(), KpiScope.CONSOLIDADO);
 
         return new CheckInResultView(savedLog, updatedTopicView, principalKpis, consolidatedKpis);
     }

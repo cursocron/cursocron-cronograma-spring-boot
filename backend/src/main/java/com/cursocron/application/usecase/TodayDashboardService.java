@@ -81,6 +81,7 @@ public class TodayDashboardService {
 
     @Transactional(readOnly = true)
     public TodayDashboardView getTodayDashboard(
+            UUID ownerUserId,
             UUID planId,
             UUID scheduleId,
             KpiScope scope,
@@ -93,23 +94,23 @@ public class TodayDashboardService {
                 : LocalDate.now(clock.withZone(zoneId));
         KpiScope effectiveScope = scope != null ? scope : KpiScope.PRINCIPAL;
 
-        StudyPlan activePlan = resolveActivePlan(planId);
+        StudyPlan activePlan = resolveActivePlan(ownerUserId, planId);
         PlanSummaryView activePlanSummary = activePlan != null
                 ? planManagementService.toSummaryView(activePlan)
                 : null;
         ParetoKpiSnapshot kpis = activePlan != null
-                ? planKpiQueryService.calculatePlanKpis(activePlan.id(), effectiveScope)
+                ? planKpiQueryService.calculatePlanKpis(ownerUserId, activePlan.id(), effectiveScope)
                 : null;
 
-        if (scheduleId != null && scheduleRepository.findById(scheduleId).isEmpty()) {
+        if (scheduleId != null && scheduleRepository.findByIdAndOwnerUserId(scheduleId, ownerUserId).isEmpty()) {
             throw new ResourceNotFoundException("Cronograma cíclico não encontrado: " + scheduleId);
         }
 
         List<ScheduleSummaryView> activeSchedules =
-                scheduleManagementService.listSchedules(null, ScheduleStatus.ATIVO);
+                scheduleManagementService.listSchedules(ownerUserId, null, ScheduleStatus.ATIVO);
 
         Map<UUID, CyclicSchedule> schedulesById = new HashMap<>();
-        for (CyclicSchedule s : scheduleRepository.findAll(null, null)) {
+        for (CyclicSchedule s : scheduleRepository.findAllByOwnerUserId(ownerUserId, null, null)) {
             schedulesById.put(s.id(), s);
         }
 
@@ -117,7 +118,13 @@ public class TodayDashboardService {
 
         // Today's sessions (active schedules + terminal sessions on referenceDate), ordered chronologically
         List<ScheduledSession> todayRaw = sessionRepository
-                .findByDateRange(effectiveReferenceDate, effectiveReferenceDate, null, scheduleId)
+                .findByDateRangeAndOwnerUserId(
+                        ownerUserId,
+                        effectiveReferenceDate,
+                        effectiveReferenceDate,
+                        null,
+                        scheduleId
+                )
                 .stream()
                 .filter(session -> {
                     CyclicSchedule sch = schedulesById.get(session.scheduleId());
@@ -148,6 +155,7 @@ public class TodayDashboardService {
 
         // Detect time conflicts across all active/terminal sessions overlapping our returned events
         Map<UUID, List<UUID>> conflictsBySessionId = detectConflictsForDashboard(
+                ownerUserId,
                 todayRaw,
                 overdueRaw,
                 nextUpcomingRaw.orElse(null),
@@ -197,12 +205,12 @@ public class TodayDashboardService {
         }
     }
 
-    private StudyPlan resolveActivePlan(UUID planId) {
+    private StudyPlan resolveActivePlan(UUID ownerUserId, UUID planId) {
         if (planId != null) {
-            return planRepository.findById(planId)
+            return planRepository.findByIdAndOwnerUserId(planId, ownerUserId)
                     .orElseThrow(() -> new ResourceNotFoundException("Plano de estudos não encontrado: " + planId));
         }
-        List<StudyPlan> activePlans = planRepository.findByStatusOrderByCreatedAtDesc(PlanStatus.ATIVO);
+        List<StudyPlan> activePlans = planRepository.findByOwnerUserIdAndStatusOrderByCreatedAtDesc(ownerUserId, PlanStatus.ATIVO);
         return activePlans.isEmpty() ? null : activePlans.getFirst();
     }
 
@@ -221,6 +229,7 @@ public class TodayDashboardService {
     }
 
     private Map<UUID, List<UUID>> detectConflictsForDashboard(
+            UUID ownerUserId,
             List<ScheduledSession> todayRaw,
             List<ScheduledSession> overdueRaw,
             ScheduledSession nextUpcomingRaw,
@@ -242,16 +251,17 @@ public class TodayDashboardService {
         }
 
         // Check overlapping active/terminal sessions for each distinct window (today, next upcoming, and overdue span)
-        addOverlappingCandidates(candidates, todayRaw, schedulesById);
-        addOverlappingCandidates(candidates, overdueRaw, schedulesById);
+        addOverlappingCandidates(ownerUserId, candidates, todayRaw, schedulesById);
+        addOverlappingCandidates(ownerUserId, candidates, overdueRaw, schedulesById);
         if (nextUpcomingRaw != null) {
-            addOverlappingCandidates(candidates, List.of(nextUpcomingRaw), schedulesById);
+            addOverlappingCandidates(ownerUserId, candidates, List.of(nextUpcomingRaw), schedulesById);
         }
 
         return scheduleEngine.detectTimeConflicts(new ArrayList<>(candidates.values()));
     }
 
     private void addOverlappingCandidates(
+            UUID ownerUserId,
             Map<UUID, ScheduledSession> candidates,
             List<ScheduledSession> group,
             Map<UUID, CyclicSchedule> schedulesById
@@ -268,7 +278,7 @@ public class TodayDashboardService {
                 .max(Comparator.naturalOrder())
                 .orElseThrow();
 
-        for (ScheduledSession overlapping : sessionRepository.findOverlappingWindow(minStart, maxEnd)) {
+        for (ScheduledSession overlapping : sessionRepository.findOverlappingWindow(ownerUserId, minStart, maxEnd)) {
             CyclicSchedule sch = schedulesById.get(overlapping.scheduleId());
             if (sch != null && (sch.status() == ScheduleStatus.ATIVO || overlapping.isTerminal())) {
                 candidates.putIfAbsent(overlapping.id(), overlapping);

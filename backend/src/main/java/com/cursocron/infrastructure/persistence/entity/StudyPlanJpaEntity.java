@@ -20,6 +20,9 @@ public class StudyPlanJpaEntity {
     @Column(name = "id", nullable = false)
     private UUID id;
 
+    @Column(name = "owner_user_id", nullable = false, updatable = false)
+    private UUID ownerUserId;
+
     @Column(name = "title", nullable = false, length = 160)
     private String title;
 
@@ -45,6 +48,7 @@ public class StudyPlanJpaEntity {
 
     public StudyPlanJpaEntity(
             UUID id,
+            UUID ownerUserId,
             String title,
             String targetExam,
             PlanStatus status,
@@ -53,6 +57,7 @@ public class StudyPlanJpaEntity {
             OffsetDateTime updatedAt
     ) {
         this.id = id;
+        this.ownerUserId = ownerUserId;
         this.title = title;
         this.targetExam = targetExam;
         this.status = status;
@@ -63,6 +68,10 @@ public class StudyPlanJpaEntity {
 
     public UUID getId() {
         return id;
+    }
+
+    public UUID getOwnerUserId() {
+        return ownerUserId;
     }
 
     public String getTitle() {

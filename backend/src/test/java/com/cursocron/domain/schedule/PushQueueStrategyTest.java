@@ -281,11 +281,11 @@ class PushQueueStrategyTest {
                 .extracting(ScheduledSession::topicId, ScheduledSession::scheduledDate)
                 .containsExactly(
                         Tuple.tuple(topicA.id(), tue),
-                        Tuple.tuple(topicB.id(), wedEnd)
+                        Tuple.tuple(topicB.id(), wedEnd),
+                        Tuple.tuple(topicC.id(), wedEnd.plusDays(1))
                 );
-        assertThat(outcome.sessionsToCreateOrUpdate())
-                .allSatisfy(s -> assertThat(s.scheduledDate()).isBeforeOrEqualTo(wedEnd));
-        assertThat(outcome.unplacedCount()).isEqualTo(1);
+        assertThat(outcome.updatedScheduleEndDate()).isEqualTo(wedEnd.plusDays(1));
+        assertThat(outcome.unplacedCount()).isEqualTo(0);
         assertThat(outcome.noSlotAvailable()).isFalse();
 
         // Miss on the very last slot of endDate -> 0 free slots left, unplacedCount = 1
@@ -298,8 +298,11 @@ class PushQueueStrategyTest {
                 wedEnd,
                 FIXED_NOW
         );
-        assertThat(lastDayMiss.sessionsToCreateOrUpdate()).isEmpty();
-        assertThat(lastDayMiss.unplacedCount()).isEqualTo(1);
+        assertThat(lastDayMiss.sessionsToCreateOrUpdate())
+                .extracting(ScheduledSession::topicId, ScheduledSession::scheduledDate)
+                .containsExactly(Tuple.tuple(topicC.id(), wedEnd.plusDays(1)));
+        assertThat(lastDayMiss.updatedScheduleEndDate()).isEqualTo(wedEnd.plusDays(1));
+        assertThat(lastDayMiss.unplacedCount()).isEqualTo(0);
     }
 
     @Test

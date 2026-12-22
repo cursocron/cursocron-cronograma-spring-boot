@@ -318,7 +318,7 @@ class ScheduleEndDateIntegrationTest extends AbstractPostgresIntegrationTest {
                                 { "strategy": "PUSH_QUEUE", "referenceDate": "2026-12-15" }
                                 """))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.unplacedCount", is(1)))
+                .andExpect(jsonPath("$.unplacedCount", is(0)))
                 .andExpect(jsonPath("$.noSlotAvailable", is(false)));
 
         // 4. Update schedule with referenceDate = 2026-12-20 (> endDate 2026-12-16) -> warning END_DATE_IN_PAST

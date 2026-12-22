@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public record StudyPlan(
         UUID id,
+        UUID ownerUserId,
         String title,
         String targetExam,
         PlanStatus status,
@@ -21,6 +22,9 @@ public record StudyPlan(
     public StudyPlan {
         if (id == null) {
             throw new DomainValidationException("id", "Identificador do plano é obrigatório.");
+        }
+        if (ownerUserId == null) {
+            throw new DomainValidationException("ownerUserId", "Proprietário do plano é obrigatório.");
         }
         if (title == null || title.trim().isEmpty()) {
             throw new DomainValidationException("title", "Título do plano é obrigatório.");
@@ -52,6 +56,7 @@ public record StudyPlan(
     }
 
     public static StudyPlan create(
+            UUID ownerUserId,
             String title,
             String targetExam,
             PlanOrigin origin,
@@ -60,6 +65,7 @@ public record StudyPlan(
         Objects.requireNonNull(now, "now must not be null");
         return new StudyPlan(
                 UUID.randomUUID(),
+                ownerUserId,
                 title,
                 targetExam,
                 PlanStatus.ATIVO,
@@ -74,6 +80,7 @@ public record StudyPlan(
         Objects.requireNonNull(now, "now must not be null");
         return new StudyPlan(
                 this.id,
+                this.ownerUserId,
                 newTitle,
                 newTargetExam,
                 this.status,
@@ -88,6 +95,7 @@ public record StudyPlan(
         Objects.requireNonNull(now, "now must not be null");
         return new StudyPlan(
                 this.id,
+                this.ownerUserId,
                 this.title,
                 this.targetExam,
                 newStatus,
@@ -101,6 +109,7 @@ public record StudyPlan(
     public StudyPlan withTopics(List<StudyTopic> newTopics) {
         return new StudyPlan(
                 this.id,
+                this.ownerUserId,
                 this.title,
                 this.targetExam,
                 this.status,

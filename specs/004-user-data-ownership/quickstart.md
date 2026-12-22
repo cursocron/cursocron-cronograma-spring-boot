@@ -35,3 +35,14 @@ Os testes backend devem usar PostgreSQL 16/Testcontainers, aplicar as migraçõe
 - Testes de unidade dos casos de uso para criação com owner confiável e negação de owner incompatível.
 - Teste da migração V9 confirmando backfill, FK/`NOT NULL` e preservação do conteúdo legado.
 - Testes atuais do frontend continuam passando; não há envio de `userId` pelo cliente porque a API usa sessão/cookies existente.
+
+
+## Rollout da Migração V9 (`LEGACY_PLAN_OWNER_USER_ID`)
+
+Quando houver planos legados em `study_plans` sem proprietário, defina a variável de ambiente `LEGACY_PLAN_OWNER_USER_ID` com o UUID de uma conta existente em `app_users` antes de iniciar a aplicação:
+
+```bash
+export LEGACY_PLAN_OWNER_USER_ID="<uuid-do-usuario-em-app_users>"
+```
+
+Se existirem planos legados e `LEGACY_PLAN_OWNER_USER_ID` estiver ausente ou não corresponder a uma linha de `app_users`, a migração `V9__assign_study_plans_to_users.sql` falhará explicitamente antes de aplicar `NOT NULL`.

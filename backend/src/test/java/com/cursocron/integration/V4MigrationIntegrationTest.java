@@ -248,6 +248,7 @@ class V4MigrationIntegrationTest {
             Flyway flywayToV4 = Flyway.configure()
                     .dataSource(dataSource)
                     .locations("classpath:db/migration")
+                    .target(MigrationVersion.fromVersion("8"))
                     .load();
             flywayToV4.migrate();
 
