@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { Plus, X } from "lucide-react";
 import type {
   CreateSessionRequest,
@@ -39,6 +40,10 @@ export function AddSessionSlotDialog({
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("10:00");
   const [localError, setLocalError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open && serverError) toast.error(serverError);
+  }, [open, serverError]);
 
   useEffect(() => {
     if (!open) return;
@@ -217,9 +222,9 @@ export function AddSessionSlotDialog({
             </div>
           </div>
 
-          {(localError || serverError) && (
+          {localError && (
             <p className="rounded-lg bg-error-container px-3 py-2 text-xs text-error-on-container">
-              {localError || serverError}
+              {localError}
             </p>
           )}
 

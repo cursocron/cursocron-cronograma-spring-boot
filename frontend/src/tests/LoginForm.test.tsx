@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Toaster } from "react-hot-toast";
 import { ApiError, apiRequest } from "@/lib/api/client";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import { LoginForm } from "@/components/auth/LoginForm";
@@ -27,9 +28,12 @@ const authenticatedUser = {
 
 function renderLogin(redirectTo?: string) {
   return render(
-    <AuthProvider>
-      <LoginForm redirectTo={redirectTo} />
-    </AuthProvider>
+    <>
+      <Toaster />
+      <AuthProvider>
+        <LoginForm redirectTo={redirectTo} />
+      </AuthProvider>
+    </>
   );
 }
 
@@ -68,9 +72,11 @@ describe("LoginForm", () => {
       screen.getByRole("button", { name: "Criar conta" })
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Conta criada com sucesso. Agora entre com seu e-mail e senha."
-    );
+    expect(
+      await screen.findByText(
+        "Conta criada com sucesso. Agora entre com seu e-mail e senha."
+      )
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Entre na sua conta" })
     ).toBeInTheDocument();
@@ -166,12 +172,12 @@ describe("LoginForm", () => {
     renderLogin();
     await enterCredentials();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Credenciais inválidas."
-    );
-    expect(screen.getByRole("alert")).not.toHaveTextContent(
-      "Internal authentication detail"
-    );
+    expect(
+      await screen.findByText("Credenciais inválidas.")
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("Internal authentication detail")
+    ).not.toBeInTheDocument();
   });
 
   it("rejects an external redirect target", async () => {

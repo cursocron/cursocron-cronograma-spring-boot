@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import {
   AlertTriangle,
   BookOpen,
@@ -91,6 +92,10 @@ export function PunctualStudySheet({
   const [resultingTopicStatus, setResultingTopicStatus] = useState<
     "EM_ANDAMENTO" | "DOMINADO"
   >("EM_ANDAMENTO");
+
+  useEffect(() => {
+    if (open && serverError) toast.error(serverError);
+  }, [open, serverError]);
 
   const activeTopic = useMemo(() => {
     if (topic) return topic;
@@ -592,7 +597,7 @@ export function PunctualStudySheet({
             </div>
 
             {/* Inline Validation / Server Error Alert */}
-            {validationErrorMessage || serverError ? (
+            {validationErrorMessage ? (
               <div
                 role="alert"
                 className="flex items-start gap-2 rounded-lg border border-error/30 bg-error-container px-3 py-2.5 text-xs text-error-on-container"
@@ -601,7 +606,7 @@ export function PunctualStudySheet({
                   className="mt-0.5 h-4 w-4 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{validationErrorMessage || serverError}</span>
+                <span>{validationErrorMessage}</span>
               </div>
             ) : null}
 

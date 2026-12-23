@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { X } from "lucide-react";
 import type {
   ParetoBlock,
@@ -53,6 +54,10 @@ export function TopicFormDialog({
   const [questionGoal, setQuestionGoal] = useState("100");
   const [status, setStatus] = useState<TopicStatus>("NAO_INICIADO");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (open && serverError) toast.error(serverError);
+  }, [open, serverError]);
 
   useEffect(() => {
     if (!open) return;
@@ -345,15 +350,6 @@ export function TopicFormDialog({
               </div>
             )}
           </div>
-
-          {serverError && (
-            <div
-              role="alert"
-              className="p-3 rounded bg-error-container text-error-on-container text-xs"
-            >
-              {serverError}
-            </div>
-          )}
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button

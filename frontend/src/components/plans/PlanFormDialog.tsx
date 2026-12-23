@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { X } from "lucide-react";
 import {
   planFormSchema,
@@ -29,6 +30,10 @@ export function PlanFormDialog({
   const [title, setTitle] = useState("");
   const [targetExam, setTargetExam] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (open && serverError) toast.error(serverError);
+  }, [open, serverError]);
 
   useEffect(() => {
     if (open) {
@@ -142,15 +147,6 @@ export function PlanFormDialog({
               </span>
             )}
           </div>
-
-          {serverError && (
-            <div
-              role="alert"
-              className="p-3 rounded bg-error-container text-error-on-container text-xs"
-            >
-              {serverError}
-            </div>
-          )}
 
           <div className="flex items-center justify-end gap-2 pt-2">
             <button

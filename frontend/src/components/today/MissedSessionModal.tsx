@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import {
   AlertTriangle,
   BookmarkX,
@@ -86,6 +87,10 @@ export function MissedSessionModal({
   const [nextDaySessions, setNextDaySessions] = useState<
     ScheduledSessionResponse[]
   >([]);
+
+  useEffect(() => {
+    if (open && serverError) toast.error(serverError);
+  }, [open, serverError]);
 
   const nextDateStr = (() => {
     if (!session) return "";
@@ -399,7 +404,7 @@ export function MissedSessionModal({
           ) : null}
 
           {/* Inline Validation / Server Error Alert */}
-          {validationError || serverError ? (
+          {validationError ? (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-lg border border-error/30 bg-error-container px-3 py-2.5 text-xs text-error-on-container"
@@ -408,7 +413,7 @@ export function MissedSessionModal({
                 className="mt-0.5 h-4 w-4 shrink-0"
                 aria-hidden="true"
               />
-              <span>{validationError || serverError}</span>
+              <span>{validationError}</span>
             </div>
           ) : null}
 

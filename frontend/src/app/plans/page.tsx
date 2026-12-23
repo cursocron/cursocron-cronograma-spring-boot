@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import {
   AlertTriangle,
   Archive,
@@ -95,6 +96,14 @@ export default function PlansPage() {
   const [punctualSubmitting, setPunctualSubmitting] = useState(false);
   const [punctualError, setPunctualError] = useState<string | null>(null);
   const [punctualFeedback, setPunctualFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (globalError) toast.error(globalError);
+  }, [globalError]);
+
+  useEffect(() => {
+    if (punctualFeedback) toast.success(punctualFeedback);
+  }, [punctualFeedback]);
 
   const fetchPlans = useCallback(async (preferredPlanId?: string | null) => {
     setLoadingPlans(true);
@@ -540,31 +549,6 @@ export default function PlansPage() {
               <span>Arquivar preservando histórico</span>
             </button>
           </div>
-        </div>
-      )}
-
-      {globalError && (
-        <div
-          role="alert"
-          className="p-3.5 rounded-lg bg-error-container text-error-on-container text-sm"
-        >
-          {globalError}
-        </div>
-      )}
-
-      {punctualFeedback && (
-        <div
-          role="status"
-          className="rounded-lg border border-primary/30 bg-primary-container/70 text-primary-on-container px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-3"
-        >
-          <span>{punctualFeedback}</span>
-          <button
-            type="button"
-            onClick={() => setPunctualFeedback(null)}
-            className="text-xs font-semibold underline shrink-0"
-          >
-            Fechar
-          </button>
         </div>
       )}
 
