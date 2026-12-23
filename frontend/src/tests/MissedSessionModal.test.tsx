@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Toaster } from "react-hot-toast";
 import { MissedSessionModal } from "@/components/today/MissedSessionModal";
 import type { ScheduledSessionResponse } from "@/lib/api/types";
 import { missSessionRequestSchema } from "@/lib/validation/executionSchemas";
@@ -126,23 +127,26 @@ describe("MissedSessionModal", () => {
     expect(onConfirm).toHaveBeenCalledWith(session.id, "PUSH_QUEUE");
   });
 
-  it("dispatches KEEP_AS_IS when selected and confirmed and displays server errors cleanly", async () => {
+  it("dispatches KEEP_AS_IS and displays server errors as toasts", async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     const session = buildSession();
 
     render(
-      <MissedSessionModal
-        open={true}
-        session={session}
-        submitting={false}
-        serverError="Sessão já encerrada."
-        onClose={vi.fn()}
-        onConfirm={onConfirm}
-      />
+      <>
+        <Toaster />
+        <MissedSessionModal
+          open={true}
+          session={session}
+          submitting={false}
+          serverError="Sessão já encerrada."
+          onClose={vi.fn()}
+          onConfirm={onConfirm}
+        />
+      </>
     );
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Sessão já encerrada.");
+    expect(await screen.findByText("Sessão já encerrada.")).toBeInTheDocument();
 
     await user.click(screen.getByTestId("strategy-option-KEEP_AS_IS"));
     await user.click(

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { Toaster } from "react-hot-toast";
 import { AppShell } from "@/components/layout/AppShell";
 import { AuthProvider } from "@/components/auth/AuthProvider";
 import "./globals.css";
@@ -50,6 +51,47 @@ export default function RootLayout({
     >
       <body className="font-sans antialiased">
         <AuthProvider>
+          <Toaster
+            position="top-center"
+            gutter={10}
+            containerStyle={{
+              top: "calc(env(safe-area-inset-top, 0px) + 12px)",
+              left: 12,
+              right: 12,
+            }}
+            toastOptions={{
+              duration: 4500,
+              style: {
+                maxWidth: "min(420px, calc(100vw - 24px))",
+                width: "100%",
+                border: "1px solid var(--outline)",
+                borderRadius: 14,
+                padding: "12px 16px",
+                background: "var(--bg-surface)",
+                color: "var(--fg-surface)",
+                boxShadow: "0 8px 24px rgb(15 23 42 / 14%)",
+                fontFamily: "var(--font-inter), sans-serif",
+                fontSize: 14,
+                lineHeight: 1.5,
+              },
+              success: {
+                duration: 3500,
+                style: {
+                  borderColor: "var(--success)",
+                  background: "var(--success-container)",
+                  color: "var(--on-success-container)",
+                },
+              },
+              error: {
+                duration: 6000,
+                style: {
+                  borderColor: "var(--error)",
+                  background: "var(--error-container)",
+                  color: "var(--on-error-container)",
+                },
+              },
+            }}
+          />
           <AppShell>{children}</AppShell>
         </AuthProvider>
       </body>

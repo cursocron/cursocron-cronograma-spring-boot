@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import { LoaderCircle, Zap } from "lucide-react";
 import { ApiError, apiRequest } from "@/lib/api/client";
 import type { FieldErrorItem, ProblemDetail } from "@/lib/api/types";
@@ -102,6 +103,32 @@ export function LoginForm({ redirectTo, logoutError = false }: LoginFormProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const [registrationSuccess, setRegistrationSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (logoutError) {
+      toast.error(
+        "Não foi possível confirmar o encerramento da sessão. Tente novamente."
+      );
+    }
+  }, [logoutError]);
+
+  useEffect(() => {
+    if (authError) toast.error(authError);
+  }, [authError]);
+
+  useEffect(() => {
+    if (formError) {
+      toast.error([formError, ...validationMessages].filter(Boolean).join(" "));
+    }
+  }, [formError, validationMessages]);
+
+  useEffect(() => {
+    if (registrationSuccess && mode === "login") {
+      toast.success(
+        "Conta criada com sucesso. Agora entre com seu e-mail e senha."
+      );
+    }
+  }, [mode, registrationSuccess]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -310,47 +337,6 @@ export function LoginForm({ redirectTo, logoutError = false }: LoginFormProps) {
                   : "Cadastre-se para começar seu planejamento de estudos."}
               </p>
             </div>
-
-            {registrationSuccess && mode === "login" && (
-              <div
-                role="status"
-                className="mb-5 rounded-lg border border-success/30 bg-success-container px-3.5 py-3 text-sm text-success-on-container"
-              >
-                Conta criada com sucesso. Agora entre com seu e-mail e senha.
-              </div>
-            )}
-            {logoutError && (
-              <div
-                role="alert"
-                className="mb-5 rounded-lg border border-error/30 bg-error-container px-3.5 py-3 text-sm text-error-on-container"
-              >
-                Não foi possível confirmar o encerramento da sessão. Tente
-                novamente.
-              </div>
-            )}
-            {authError && (
-              <div
-                role="alert"
-                className="mb-5 rounded-lg border border-error/30 bg-error-container px-3.5 py-3 text-sm text-error-on-container"
-              >
-                {authError}
-              </div>
-            )}
-            {formError && (
-              <div
-                role="alert"
-                className="mb-5 rounded-lg border border-error/30 bg-error-container px-3.5 py-3 text-sm text-error-on-container"
-              >
-                <p>{formError}</p>
-                {validationMessages.length > 0 && (
-                  <ul className="mt-2 list-inside list-disc space-y-1">
-                    {validationMessages.map((message, index) => (
-                      <li key={`${message}-${index}`}>{message}</li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
 
             <form
               onSubmit={

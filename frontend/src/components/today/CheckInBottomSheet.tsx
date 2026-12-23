@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import { AlertTriangle, CheckCircle2, Clock, Sparkles, X } from "lucide-react";
 import type {
   CompleteSessionRequest,
@@ -80,6 +81,10 @@ export function CheckInBottomSheet({
   const [resultingTopicStatus, setResultingTopicStatus] = useState<
     "EM_ANDAMENTO" | "DOMINADO"
   >("EM_ANDAMENTO");
+
+  useEffect(() => {
+    if (open && serverError) toast.error(serverError);
+  }, [open, serverError]);
 
   useEffect(() => {
     if (open && session) {
@@ -496,7 +501,7 @@ export function CheckInBottomSheet({
           </div>
 
           {/* Inline Validation / Server Error Alert */}
-          {validationErrorMessage || serverError ? (
+          {validationErrorMessage ? (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-lg border border-error/30 bg-error-container px-3 py-2.5 text-xs text-error-on-container"
@@ -505,7 +510,7 @@ export function CheckInBottomSheet({
                 className="mt-0.5 h-4 w-4 shrink-0"
                 aria-hidden="true"
               />
-              <span>{validationErrorMessage || serverError}</span>
+              <span>{validationErrorMessage}</span>
             </div>
           ) : null}
 

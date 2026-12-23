@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import { AlertTriangle, Archive } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { getPlanDetail, listPlans } from "@/lib/api/plans";
@@ -150,6 +151,14 @@ export default function CalendarPage() {
   const [missingSession, setMissingSession] = useState(false);
   const [missError, setMissError] = useState<string | null>(null);
   const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (globalError) toast.error(globalError);
+  }, [globalError]);
+
+  useEffect(() => {
+    if (feedbackNotice) toast.success(feedbackNotice);
+  }, [feedbackNotice]);
 
   const visibleRange = useMemo(
     () => computeVisibleDateRange(viewMode, selectedDate),
@@ -442,32 +451,6 @@ export default function CalendarPage() {
         </p>
       </header>
 
-      {globalError && (
-        <div
-          role="alert"
-          className="flex items-start gap-2.5 rounded-xl border border-error/40 bg-error-container px-4 py-3 text-xs text-error-on-container"
-        >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{globalError}</span>
-        </div>
-      )}
-
-      {feedbackNotice && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-xl border border-primary/30 bg-primary-container/70 px-4 py-2.5 text-xs text-primary-on-container"
-        >
-          <span>{feedbackNotice}</span>
-          <button
-            type="button"
-            onClick={() => setFeedbackNotice(null)}
-            className="text-xs font-semibold underline shrink-0"
-          >
-            Fechar
-          </button>
-        </div>
-      )}
-
       {conflictAlert && (
         <div
           role="alert"
@@ -559,7 +542,7 @@ export default function CalendarPage() {
                 );
                 setFeedbackNotice("Status da sessão revertido para pendente.");
               } catch (err) {
-                setFeedbackNotice(
+                toast.error(
                   err instanceof Error
                     ? err.message
                     : "Não foi possível desfazer o status da sessão."
@@ -573,7 +556,7 @@ export default function CalendarPage() {
                 setSessions((prev) => prev.filter((s) => s.id !== session.id));
                 setFeedbackNotice("Slot excluído.");
               } catch (err) {
-                setFeedbackNotice(
+                toast.error(
                   err instanceof Error
                     ? err.message
                     : "Não foi possível excluir o slot."

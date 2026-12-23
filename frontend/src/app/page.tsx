@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import {
   ArrowRight,
   BookOpen,
@@ -9,7 +10,6 @@ import {
   CalendarCheck2,
   Clock,
   Layers,
-  RefreshCw,
   Sparkles,
 } from "lucide-react";
 import { recordPunctualCheckIn } from "@/lib/api/history";
@@ -85,7 +85,6 @@ export default function TodayPage() {
   );
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [actionHint, setActionHint] = useState<string | null>(null);
   const [sessionToComplete, setSessionToComplete] =
     useState<ScheduledSessionResponse | null>(null);
   const [completingSession, setCompletingSession] = useState(false);
@@ -149,9 +148,30 @@ export default function TodayPage() {
     void loadDashboard();
   }, [loadDashboard]);
 
+  useEffect(() => {
+    if (!errorMessage) return;
+    toast.error(
+      (notification) => (
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <span className="min-w-0 break-words">{errorMessage}</span>
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(notification.id);
+              void loadDashboard();
+            }}
+            className="shrink-0 rounded-lg border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ),
+      { duration: Infinity }
+    );
+  }, [errorMessage, loadDashboard]);
+
   function handlePlanChange(nextPlanId: string) {
     setSelectedPlanId(nextPlanId);
-    setActionHint(null);
   }
 
   function handleScopeChange(nextScope: KpiScope) {
@@ -160,17 +180,14 @@ export default function TodayPage() {
 
   function handleScheduleFilter(nextScheduleId: string | undefined) {
     setSelectedScheduleId(nextScheduleId);
-    setActionHint(null);
   }
 
   function handleRequestCompleteSession(session: ScheduledSessionResponse) {
     setCheckInError(null);
-    setActionHint(null);
     setSessionToComplete(session);
   }
 
   async function handleReopenSession(session: ScheduledSessionResponse) {
-    setActionHint(null);
     try {
       const result = await reopenSession(session.id, {
         referenceDate: dashboard?.referenceDate,
@@ -193,10 +210,10 @@ export default function TodayPage() {
           ),
         };
       });
-      setActionHint("Status da sessão revertido para pendente.");
+      toast.success("Status da sessão revertido para pendente.");
       void loadDashboard({ scope });
     } catch (err) {
-      setActionHint(
+      toast.error(
         err instanceof Error
           ? err.message
           : "Não foi possível desfazer o status da sessão."
@@ -205,7 +222,6 @@ export default function TodayPage() {
   }
 
   async function handleDeleteSession(session: ScheduledSessionResponse) {
-    setActionHint(null);
     try {
       await deleteSession(session.id);
       setDashboard((prev) => {
@@ -218,10 +234,10 @@ export default function TodayPage() {
           ),
         };
       });
-      setActionHint("Slot excluído.");
+      toast.success("Slot excluído.");
       void loadDashboard({ scope });
     } catch (err) {
-      setActionHint(
+      toast.error(
         err instanceof Error ? err.message : "Não foi possível excluir o slot."
       );
     }
@@ -274,7 +290,7 @@ export default function TodayPage() {
       });
 
       setSessionToComplete(null);
-      setActionHint("Sessão registrada e KPIs atualizados.");
+      toast.success("Sessão registrada e KPIs atualizados.");
       await loadDashboard();
     } catch (err) {
       const message =
@@ -289,7 +305,6 @@ export default function TodayPage() {
 
   function handleRequestMissSession(session: ScheduledSessionResponse) {
     setMissError(null);
-    setActionHint(null);
     setSessionToMiss(session);
   }
 
@@ -303,13 +318,12 @@ export default function TodayPage() {
     if (!activePlan) return;
     setLoadingPunctualTopics(true);
     setPunctualError(null);
-    setActionHint(null);
     try {
       const detail = await getPlanDetail(activePlan.id, { scope });
       setPunctualLowRiskTopics(detail.lowRiskTopics.filter((t) => !t.archived));
       setPunctualSheetOpen(true);
     } catch (err) {
-      setActionHint(
+      toast.error(
         err instanceof Error
           ? err.message
           : "Não foi possível carregar os tópicos de Baixo Risco."
@@ -344,7 +358,7 @@ export default function TodayPage() {
         return { ...prev, kpis: updatedKpis };
       });
       setPunctualSheetOpen(false);
-      setActionHint(
+      toast.success(
         scope === "CONSOLIDADO"
           ? "Consulta pontual salva no histórico imutável e KPIs consolidados atualizados."
           : "Consulta pontual salva no histórico imutável. KPIs do Bloco Principal (80/20) mantidos isolados."
@@ -390,15 +404,15 @@ export default function TodayPage() {
 
       setSessionToMiss(null);
       if (result.noSlotAvailable) {
-        setActionHint(
+        toast.success(
           "Sessão registrada como não concluída. Não há slot livre disponível até a data fim do cronograma; a agenda futura foi mantida intacta."
         );
       } else if (result.unplacedCount > 0) {
-        setActionHint(
+        toast.success(
           `Sessão registrada como não concluída (Empurrar fila). Atenção: ${result.unplacedCount} item(ns) excederam a data fim do cronograma e não foram agendados fora do período.`
         );
       } else {
-        setActionHint(STRATEGY_FEEDBACK_LABELS[strategy]);
+        toast.success(STRATEGY_FEEDBACK_LABELS[strategy]);
       }
       await loadDashboard();
     } catch (err) {
@@ -450,44 +464,9 @@ export default function TodayPage() {
         ) : null}
       </header>
 
-      {/* Error State */}
-      {errorMessage ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-error/40 bg-error-container text-error-on-container p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <p className="text-sm font-medium">{errorMessage}</p>
-          <button
-            type="button"
-            onClick={() => void loadDashboard()}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface border border-outline text-on-surface text-xs font-medium hover:bg-surface-subtle transition-colors shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tentar novamente</span>
-          </button>
-        </div>
-      ) : null}
-
       {/* Top 4 Deterministic KPIs */}
       {activePlan || loading ? (
         <KpiHeaderGrid kpis={dashboard?.kpis ?? null} loading={loading} />
-      ) : null}
-
-      {/* Phase 5 Non-intrusive Action Feedback Banner (replaced by modals in Phases 6-7) */}
-      {actionHint ? (
-        <div
-          role="status"
-          className="rounded-lg border border-primary/30 bg-primary-container/70 text-primary-on-container px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-3"
-        >
-          <span>{actionHint}</span>
-          <button
-            type="button"
-            onClick={() => setActionHint(null)}
-            className="text-xs font-semibold underline shrink-0"
-          >
-            Fechar
-          </button>
-        </div>
       ) : null}
 
       {/* No Active Plan Onboarding Empty State */}

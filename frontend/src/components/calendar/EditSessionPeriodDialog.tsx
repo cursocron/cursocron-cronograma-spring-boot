@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { AlertTriangle, Clock, X } from "lucide-react";
 import type { ScheduledSessionResponse } from "@/lib/api/types";
 import { editSessionPeriodSchema } from "@/lib/validation/scheduleSchemas";
@@ -61,6 +62,10 @@ export function EditSessionPeriodDialog({
   const [endDate, setEndDate] = useState("");
   const [endTime, setEndTime] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open && serverError) toast.error(serverError);
+  }, [open, serverError]);
 
   useEffect(() => {
     if (open && session) {
@@ -230,7 +235,7 @@ export function EditSessionPeriodDialog({
             </div>
           )}
 
-          {(fieldError || serverError) && (
+          {fieldError && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-lg border border-error/30 bg-error-container px-3 py-2 text-xs text-error-on-container"
@@ -239,7 +244,7 @@ export function EditSessionPeriodDialog({
                 className="mt-0.5 h-4 w-4 shrink-0"
                 aria-hidden="true"
               />
-              <span>{fieldError || serverError}</span>
+              <span>{fieldError}</span>
             </div>
           )}
 

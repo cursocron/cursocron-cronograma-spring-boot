@@ -29,7 +29,8 @@ public class SecurityConfig {
                 CorsConfiguration config = new CorsConfiguration();
                 // Origens específicas, não use "*"
                 config.setAllowedOrigins(List.of("http://localhost:3000"));
-                config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+                config.setAllowedMethods(
+                                List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
                 config.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "Authorization"));
                 config.setAllowCredentials(true); // Permite carregar cookies
                 UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

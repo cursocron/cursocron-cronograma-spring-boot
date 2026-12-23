@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import toast from "react-hot-toast";
 import {
   ArrowRight,
   BookOpen,
@@ -182,6 +183,28 @@ export default function HistoryPage() {
   }, [selectedPlanId, topicFilter, scheduleFilter, outcomeFilter, page, size]);
 
   useEffect(() => {
+    if (!errorMessage) return;
+    toast.error(
+      (notification) => (
+        <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <span className="min-w-0 break-words">{errorMessage}</span>
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(notification.id);
+              void (selectedPlanId ? loadHistory() : loadPlans());
+            }}
+            className="shrink-0 rounded-lg border border-current/20 px-3 py-1.5 text-xs font-semibold hover:bg-black/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      ),
+      { duration: Infinity }
+    );
+  }, [errorMessage, loadHistory, loadPlans, selectedPlanId]);
+
+  useEffect(() => {
     void loadHistory();
   }, [loadHistory]);
 
@@ -241,24 +264,6 @@ export default function HistoryPage() {
           </button>
         ) : null}
       </header>
-
-      {/* Error Alert */}
-      {errorMessage ? (
-        <div
-          role="alert"
-          className="rounded-xl border border-error/40 bg-error-container text-error-on-container p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <p className="text-sm font-medium">{errorMessage}</p>
-          <button
-            type="button"
-            onClick={() => void (selectedPlanId ? loadHistory() : loadPlans())}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface border border-outline text-on-surface text-xs font-medium hover:bg-surface-subtle shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tentar novamente</span>
-          </button>
-        </div>
-      ) : null}
 
       {/* Loading Plans / Empty Plans */}
       {loadingPlans ? (
